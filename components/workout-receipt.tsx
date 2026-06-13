@@ -113,12 +113,15 @@ export function WorkoutReceipt({
     <div
       className="fade"
       style={{
-        position: "absolute",
+        // Fixed to the viewport (the shell sets no transform containing block),
+        // so this full-screen takeover covers the visible area — not the tall,
+        // scrollable logger content it's mounted inside. Above the bottom nav.
+        position: "fixed",
         inset: 0,
         background: "var(--bg-base)",
         display: "flex",
         flexDirection: "column",
-        zIndex: 50
+        zIndex: 1000
       }}
     >
       <div
