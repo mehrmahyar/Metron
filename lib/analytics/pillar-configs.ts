@@ -676,9 +676,9 @@ function deriveBody(ctx: PillarContext): PillarDrilldownPayload {
   const bt = bodyTrend(ctx.client);
   if (!bt.enoughData) return emptyPayload("body", "Body", "Is bodyweight tracking with the goal?", ctx);
   const trend = bodyTrendWeekly(ctx.client, ctx.now);
-  // Rough estimates: assume 18% body fat default if unknown; lean mass = bw * 0.82.
-  const bfPct = 18;
-  const lean = bt.current * (1 - bfPct / 100);
+  // House rule: no derived number without a logged measurement in its lineage.
+  // We have no measured body-fat %, so body-composition tiles render "—" rather
+  // than fabricating an estimate from an assumed 18% (see docs/v1/08).
   let tone: Tone = bt.tone;
   return {
     pillarKey: "body",
@@ -705,12 +705,12 @@ function deriveBody(ctx: PillarContext): PillarDrilldownPayload {
         tone: "info"
       },
       {
-        label: "Body fat est.",
-        value: `${bfPct}%`,
-        sub: "Estimate — log a DEXA to refine",
+        label: "Body fat",
+        value: "—",
+        sub: "Add a measurement to unlock",
         tone: "muted"
       },
-      { label: "Lean mass est.", value: `${lean.toFixed(1)} kg`, sub: "From estimate", tone: "info" }
+      { label: "Lean mass", value: "—", sub: "Needs a body-fat measurement", tone: "muted" }
     ],
     sessions: [],
     comparison: [
@@ -739,9 +739,14 @@ function derivePace(ctx: PillarContext): PillarDrilldownPayload {
     if (!r) continue;
     totalSec += r.timeSec;
     totalKm += r.distanceKm;
-    const pace = r.timeSec / r.distanceKm;
-    if (pace > 300) easy += 1;
-    else hard += 1;
+    // Easy/hard split by logged RPE (Bet 5: until VDOT exists, RPE beats an
+    // absolute pace cutoff that mislabels fast or recreational runners). Easy
+    // = conversational effort (RPE ≤ 4); anything harder counts against the
+    // easy share. Runs without a logged RPE can't be classified, so skip them.
+    if (l.rpe != null) {
+      if (l.rpe <= 4) easy += 1;
+      else hard += 1;
+    }
   }
   if (easy + hard === 0) return emptyPayload("pace", "Pace", "Is the easy/hard mix right?", ctx);
   const avgPace = totalKm > 0 ? totalSec / totalKm : 0;

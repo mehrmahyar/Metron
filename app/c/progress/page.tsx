@@ -51,6 +51,15 @@ export default async function ClientProgress() {
   // Discipline-aware progress tiles — same engine the coach sees.
   const tiles = await loadPillarTiles(me.id);
 
+  // Client surfaces never render risk-red or alarm-amber. The engine tone is
+  // preserved for the coach; here it's mapped to a calm, non-shaming color so a
+  // "warn"/"risk" pillar reads as informational (blue) rather than a red grade.
+  const clientToneColor = (tone: string): string => {
+    if (tone === "good") return "var(--status-good)";
+    if (tone === "muted") return "var(--fg-tertiary)";
+    return "var(--status-info)";
+  };
+
   // Squat series for the headline "getting stronger" chart. Falls back to a
   // gentle synthesized series if no seeded data and not enough lifts logged.
   let sq = csvNums(me.squatSeriesCsv);
@@ -173,7 +182,7 @@ export default async function ClientProgress() {
                 fontSize: 18,
                 fontWeight: 600,
                 letterSpacing: "-0.01em",
-                color: t.tone === "muted" ? "var(--fg-tertiary)" : `var(--status-${t.tone})`
+                color: clientToneColor(t.tone)
               }}
             >
               {t.value}

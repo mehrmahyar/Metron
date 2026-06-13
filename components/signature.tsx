@@ -14,6 +14,17 @@ export function grade(score: number): { label: string; color: string; tone: Tone
   return { label: "LOW", color: "var(--risk)", tone: "risk" };
 }
 
+// Client-facing grade. Calm, non-judgemental vocabulary that never renders
+// risk-red or the word "LOW" — the athlete surface must never shame. Lower
+// readiness reads as "Rebuilding" / "Recharging" (informational, not a failure
+// grade). Coach surfaces keep `grade()` above for triage; clients get this.
+export function clientGrade(score: number): { label: string; color: string; tone: Tone } {
+  if (score >= 85) return { label: "Primed", color: "var(--good)", tone: "good" };
+  if (score >= 70) return { label: "Steady", color: "var(--good)", tone: "good" };
+  if (score >= 55) return { label: "Rebuilding", color: "var(--info)", tone: "info" };
+  return { label: "Recharging", color: "var(--info)", tone: "info" };
+}
+
 const TONE_COLOR: Record<Tone, string> = {
   good: "var(--good)",
   warn: "var(--warn)",
@@ -56,6 +67,20 @@ export function useCountUp(target: number, duration = 1100, start = 0) {
   return val;
 }
 
+/* ── prefers-reduced-motion hook (same matchMedia pattern as useCountUp) ── */
+export function useReducedMotion(): boolean {
+  const [reduce, setReduce] = useState<boolean>(false);
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReduce(mq.matches);
+    const onChange = () => setReduce(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return reduce;
+}
+
 export function CountUp({
   value,
   decimals = 0,
@@ -91,7 +116,8 @@ export function MetronScore({
   label = "METRON SCORE",
   sublabel,
   delta,
-  showGrade = true
+  showGrade = true,
+  mode = "coach"
 }: {
   score: number;
   size?: number;
@@ -100,17 +126,24 @@ export function MetronScore({
   sublabel?: ReactNode;
   delta?: number | null;
   showGrade?: boolean;
+  mode?: "coach" | "client";
 }) {
-  const g = grade(score);
+  const g = mode === "client" ? clientGrade(score) : grade(score);
+  const reduce = useReducedMotion();
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
-  const [off, setOff] = useState<number>(c);
+  const target = c * (1 - score / 100);
+  const [off, setOff] = useState<number>(reduce ? target : c);
   const reactId = useId();
   const id = useRef<string>(`ms-${reactId.replace(/[:]/g, "")}`).current;
   useEffect(() => {
-    const t = setTimeout(() => setOff(c * (1 - score / 100)), 80);
+    if (reduce) {
+      setOff(target);
+      return;
+    }
+    const t = setTimeout(() => setOff(target), 80);
     return () => clearTimeout(t);
-  }, [score, c]);
+  }, [target, reduce]);
   return (
     <div
       style={{
@@ -157,7 +190,7 @@ export function MetronScore({
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={off}
-          style={{ transition: "stroke-dashoffset 1300ms var(--ease-soft)" }}
+          style={{ transition: reduce ? "none" : "stroke-dashoffset 1300ms var(--ease-soft)" }}
         />
       </svg>
       <div style={{ position: "absolute", textAlign: "center" }}>
@@ -196,20 +229,28 @@ export function MetronScore({
 export function MiniScore({
   score,
   size = 44,
-  stroke = 4
+  stroke = 4,
+  mode = "coach"
 }: {
   score: number;
   size?: number;
   stroke?: number;
+  mode?: "coach" | "client";
 }) {
-  const g = grade(score);
+  const g = mode === "client" ? clientGrade(score) : grade(score);
+  const reduce = useReducedMotion();
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
-  const [off, setOff] = useState<number>(c);
+  const target = c * (1 - score / 100);
+  const [off, setOff] = useState<number>(reduce ? target : c);
   useEffect(() => {
-    const t = setTimeout(() => setOff(c * (1 - score / 100)), 60);
+    if (reduce) {
+      setOff(target);
+      return;
+    }
+    const t = setTimeout(() => setOff(target), 60);
     return () => clearTimeout(t);
-  }, [score, c]);
+  }, [target, reduce]);
   return (
     <div style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
       <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
@@ -224,7 +265,7 @@ export function MiniScore({
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={off}
-          style={{ transition: "stroke-dashoffset 1000ms var(--ease-soft)" }}
+          style={{ transition: reduce ? "none" : "stroke-dashoffset 1000ms var(--ease-soft)" }}
         />
       </svg>
       <div
@@ -389,6 +430,7 @@ export function LiveDot({
 /* ── graded horizontal score bar ── */
 export function ScoreBar({ value, height = 8 }: { value: number; height?: number }) {
   const g = grade(value);
+  const reduce = useReducedMotion();
   return (
     <div
       style={{
@@ -416,7 +458,7 @@ export function ScoreBar({ value, height = 8 }: { value: number; height?: number
           width: `${Math.max(0, Math.min(100, value))}%`,
           background: g.color,
           borderRadius: 99,
-          transition: "width 1100ms var(--ease-soft)"
+          transition: reduce ? "none" : "width 1100ms var(--ease-soft)"
         }}
       />
     </div>
@@ -443,11 +485,17 @@ export function HalfGauge({
   const cx = size / 2;
   const cy = size / 2;
   const circ = Math.PI * r;
-  const [off, setOff] = useState<number>(circ);
+  const reduce = useReducedMotion();
+  const target = circ * (1 - value / max);
+  const [off, setOff] = useState<number>(reduce ? target : circ);
   useEffect(() => {
-    const t = setTimeout(() => setOff(circ * (1 - value / max)), 60);
+    if (reduce) {
+      setOff(target);
+      return;
+    }
+    const t = setTimeout(() => setOff(target), 60);
     return () => clearTimeout(t);
-  }, [value, max, circ]);
+  }, [target, reduce]);
   return (
     <div style={{ position: "relative", width: size, height: size / 2 + 14 }}>
       <svg width={size} height={size / 2 + 14} viewBox={`0 0 ${size} ${size / 2 + 14}`}>
@@ -466,7 +514,7 @@ export function HalfGauge({
           strokeLinecap="round"
           strokeDasharray={circ}
           strokeDashoffset={off}
-          style={{ transition: "stroke-dashoffset 1100ms var(--ease-soft)" }}
+          style={{ transition: reduce ? "none" : "stroke-dashoffset 1100ms var(--ease-soft)" }}
         />
       </svg>
       <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, textAlign: "center" }}>

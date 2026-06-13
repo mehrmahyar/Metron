@@ -223,7 +223,10 @@ export default async function CoachHome() {
               sublabel={`${clients.length} athlete${clients.length === 1 ? "" : "s"}`}
             />
             <div style={{ minWidth: 0 }}>
-              <LiveDot tone="good" label={`Live · synced just now`} />
+              <LiveDot
+                tone="good"
+                label={`Updated ${computedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`}
+              />
               <div style={{ marginTop: 10, fontSize: 13.5, color: "var(--fg-secondary)", lineHeight: 1.55 }}>
                 {flagged === 0
                   ? "Roster's calm today — nothing flagged."

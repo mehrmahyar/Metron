@@ -3,7 +3,8 @@ import { Avatar, IconPill } from "@/components/ui";
 import { IcChevR, IcClipboard, IcMenu, IcPlay } from "@/lib/icons";
 import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { MetronScore, LiveDot } from "@/components/signature";
+import { MetronScore } from "@/components/signature";
+import { readinessScore } from "@/lib/analytics/metrics/wellbeing";
 
 export const dynamic = "force-dynamic";
 
@@ -41,12 +42,20 @@ export default async function ClientHome() {
   const dateLabel = today.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
 
   const checkinNeeded = !latestCheckin || daysSince(latestCheckin.submittedAt) >= 5;
+  const coachFirst = client.coach.name.split(" ")[0] || client.coach.name;
 
-  // Readiness score — average of last check-in's wellbeing (1–5 → 0–100).
-  const wb = latestCheckin
-    ? (latestCheckin.sleep + latestCheckin.energy + (6 - latestCheckin.stress) + (6 - latestCheckin.soreness) + latestCheckin.mood) / 5
-    : 3.6;
-  const readiness = Math.max(0, Math.min(100, Math.round((wb / 5) * 100)));
+  // Readiness comes straight from the engine — the single source of truth the
+  // coach sees. 4-item model (sleep + energy + mood, stress inverted); soreness
+  // is intentionally excluded. With no check-in we show an honest empty state
+  // rather than inventing a number.
+  const readiness = latestCheckin
+    ? readinessScore({
+        sleep: latestCheckin.sleep,
+        energy: latestCheckin.energy,
+        stress: latestCheckin.stress,
+        mood: latestCheckin.mood
+      })
+    : null;
 
   return (
     <div style={{ paddingTop: 16 }}>
@@ -64,40 +73,10 @@ export default async function ClientHome() {
         </Link>
       </div>
 
-      {/* Readiness hero */}
-      <div style={{ padding: "0 16px 16px" }}>
-        <div
-          className="grid-texture rise"
-          style={{
-            borderRadius: "var(--r-lg)",
-            border: "1px solid var(--border-default)",
-            background: "var(--bg-raised)",
-            boxShadow: "var(--sh-xs)",
-            padding: "20px 18px 22px",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: 10
-          }}
-        >
-          <MetronScore
-            score={readiness}
-            size={184}
-            stroke={13}
-            label="TODAY'S READINESS"
-            sublabel={latestCheckin ? `From last check-in` : "No check-in yet"}
-          />
-          <LiveDot tone={readiness >= 70 ? "good" : readiness >= 55 ? "warn" : "risk"} label={
-            readiness >= 70 ? "Green light — train as planned" :
-            readiness >= 55 ? "Yellow — keep effort moderate" :
-            "Red — prioritise recovery today"
-          } />
-        </div>
-      </div>
-
+      {/* Today's session — the coach's plan leads the page. */}
       <div style={{ padding: "0 16px 14px" }}>
         <div style={{
-          background: "var(--fg-primary)", color: "white",
+          background: "var(--fg-primary)", color: "var(--fg-inverse)",
           borderRadius: 16, padding: 18, position: "relative", overflow: "hidden"
         }}>
           <div style={{
@@ -122,13 +101,61 @@ export default async function ClientHome() {
               className="btn"
               style={{
                 marginTop: 16, width: "100%",
-                background: "var(--accent-primary)", color: "white",
+                background: "var(--accent-primary)", color: "var(--fg-inverse)",
                 padding: 14, fontSize: 15, fontWeight: 500, textDecoration: "none"
               }}
             >
               <IcPlay size={16} /> Start session
             </Link>
           </div>
+        </div>
+      </div>
+
+      {/* Readiness — a calm secondary note from your last check-in, never a
+          traffic-light and never contradicting the plan above. */}
+      <div className="section-label">How you&apos;re tracking</div>
+      <div style={{ padding: "0 16px 16px" }}>
+        <div
+          className="card"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 16,
+            padding: 16
+          }}
+        >
+          {readiness != null ? (
+            <>
+              <MetronScore
+                score={readiness}
+                size={96}
+                stroke={9}
+                label="READINESS"
+                mode="client"
+              />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 13, fontWeight: 500, color: "var(--fg-primary)", lineHeight: 1.5 }}>
+                  {readiness >= 70
+                    ? "Recovery markers look good. Settle into today's session."
+                    : readiness >= 55
+                    ? `Recovery's mid-range. Ease in, and tell ${coachFirst} if today feels heavy.`
+                    : `You reported lower energy — mention it to ${coachFirst} if today feels heavy.`}
+                </div>
+                <div style={{ fontSize: 11, color: "var(--fg-tertiary)", marginTop: 6 }}>
+                  From your last check-in
+                </div>
+              </div>
+            </>
+          ) : (
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 13, fontWeight: 500, color: "var(--fg-primary)" }}>
+                No check-in yet
+              </div>
+              <div style={{ fontSize: 11, color: "var(--fg-tertiary)", marginTop: 4 }}>
+                Your first check-in sets your readiness baseline.
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -144,7 +171,7 @@ export default async function ClientHome() {
           >
             <div style={{
               width: 40, height: 40, borderRadius: 10,
-              background: "rgba(42,111,107,0.1)",
+              background: "var(--accent-soft)",
               display: "flex", alignItems: "center", justifyContent: "center",
               color: "var(--accent-primary)"
             }}>
@@ -167,7 +194,7 @@ export default async function ClientHome() {
           <div style={{ padding: "0 16px 14px" }}>
             <div className="card" style={{ padding: 14 }}>
               <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-                <Avatar name={client.coach.name} size={32} color="#5B5BB3" />
+                <Avatar name={client.coach.name} size={32} color="var(--accent)" />
                 <div style={{ flex: 1 }}>
                   <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
                     <span style={{ fontSize: 13, fontWeight: 500 }}>{client.coach.name}</span>
