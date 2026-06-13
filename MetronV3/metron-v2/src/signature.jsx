@@ -1,0 +1,156 @@
+/* METRON — signature components: Metron Score gauge, Orbital pillars,
+   count-up, live indicators, grade system. The expressive heart of the app. */
+const { useState: useStateSG, useEffect: useEffectSG, useRef: useRefSG } = React;
+
+/* ── grade system: 0–100 → label + color ── */
+function grade(score) {
+  if (score >= 85) return { label: "PEAK", color: "var(--good)", tone: "good" };
+  if (score >= 70) return { label: "STRONG", color: "var(--good)", tone: "good" };
+  if (score >= 55) return { label: "MODERATE", color: "var(--warn)", tone: "warn" };
+  return { label: "LOW", color: "var(--risk)", tone: "risk" };
+}
+
+/* ── count-up hook (robust: always lands on target even if rAF is throttled) ── */
+function useCountUp(target, duration = 1100, start = 0) {
+  const [val, setVal] = useStateSG(target);
+  useEffectSG(() => {
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) { setVal(target); return; }
+    setVal(start);
+    let raf, done = false; const t0 = performance.now();
+    const tick = (now) => {
+      const p = Math.min(1, (now - t0) / duration);
+      setVal(start + (target - start) * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) raf = requestAnimationFrame(tick); else done = true;
+    };
+    raf = requestAnimationFrame(tick);
+    const fb = setTimeout(() => { if (!done) setVal(target); }, duration + 250);
+    return () => { cancelAnimationFrame(raf); clearTimeout(fb); };
+  }, [target]);
+  return val;
+}
+
+function CountUp({ value, decimals = 0, suffix = "", prefix = "", duration = 1100, className, style }) {
+  const v = useCountUp(value, duration);
+  return <span className={className} style={style}>{prefix}{v.toFixed(decimals)}{suffix}</span>;
+}
+
+/* ── Metron Score: glowing hero ring gauge ── */
+function MetronScore({ score, size = 200, stroke = 14, label = "METRON SCORE", sublabel, delta, showGrade = true }) {
+  const g = grade(score);
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const [off, setOff] = useStateSG(c);
+  const id = useRefSG("ms" + Math.random().toString(36).slice(2, 7)).current;
+  useEffectSG(() => { const t = setTimeout(() => setOff(c * (1 - score / 100)), 80); return () => clearTimeout(t); }, [score]);
+  return (
+    <div style={{ position: "relative", width: size, height: size, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+      <svg width={size} height={size} style={{ transform: "rotate(-90deg)", filter: `drop-shadow(0 5px 12px color-mix(in srgb, ${g.color} 28%, transparent))` }}>
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor={g.color} stopOpacity="0.7" />
+            <stop offset="100%" stopColor={g.color} />
+          </linearGradient>
+        </defs>
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="var(--bg-inset)" strokeWidth={stroke} fill="none" />
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="var(--border-subtle)" strokeWidth={stroke} fill="none" strokeDasharray="2 6" opacity="0.6" />
+        <circle cx={size / 2} cy={size / 2} r={r} stroke={`url(#${id})`} strokeWidth={stroke} fill="none" strokeLinecap="round"
+          strokeDasharray={c} strokeDashoffset={off} style={{ transition: "stroke-dashoffset 1300ms var(--ease-soft)" }} />
+      </svg>
+      <div style={{ position: "absolute", textAlign: "center" }}>
+        <div style={{ fontSize: 9.5, fontWeight: 800, letterSpacing: "0.14em", color: "var(--fg-tertiary)" }}>{label}</div>
+        <div className="display tnum" style={{ fontSize: size * 0.32, lineHeight: 1, color: g.color, margin: "2px 0" }}>
+          <CountUp value={score} />
+        </div>
+        {showGrade && <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", color: g.color }}>{g.label}</div>}
+        {sublabel && <div style={{ fontSize: 10.5, color: "var(--fg-tertiary)", marginTop: 3 }}>{sublabel}</div>}
+        {delta != null && <div className="tnum" style={{ fontSize: 11, fontWeight: 700, color: delta >= 0 ? "var(--good)" : "var(--risk)", marginTop: 4 }}>{delta >= 0 ? "▲" : "▼"} {Math.abs(delta)} this week</div>}
+      </div>
+    </div>
+  );
+}
+
+/* ── compact score ring for rows/cards ── */
+function MiniScore({ score, size = 44, stroke = 4 }) {
+  const g = grade(score);
+  const r = (size - stroke) / 2, c = 2 * Math.PI * r;
+  const [off, setOff] = useStateSG(c);
+  useEffectSG(() => { const t = setTimeout(() => setOff(c * (1 - score / 100)), 60); return () => clearTimeout(t); }, [score]);
+  return <div style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
+    <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
+      <circle cx={size / 2} cy={size / 2} r={r} stroke="var(--bg-inset)" strokeWidth={stroke} fill="none" />
+      <circle cx={size / 2} cy={size / 2} r={r} stroke={g.color} strokeWidth={stroke} fill="none" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={off} style={{ transition: "stroke-dashoffset 1000ms var(--ease-soft)" }} />
+    </svg>
+    <div className="tnum" style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.32, fontWeight: 800, color: g.color }}>{score}</div>
+  </div>;
+}
+
+/* ── Orbital pillars: the six-pillar constellation ── */
+function OrbitalPillars({ pillars, labels, values, size = 240, interactive = true }) {
+  // pillars: [{tone, label, value}] order matches PK
+  const cx = size / 2, cy = size / 2, R = size / 2 - 38;
+  const n = pillars.length;
+  const ang = (i) => (-Math.PI / 2) + (i / n) * Math.PI * 2;
+  const pt = (i, rad = R) => [cx + Math.cos(ang(i)) * rad, cy + Math.sin(ang(i)) * rad];
+  const toneColor = { good: "var(--good)", warn: "var(--warn)", risk: "var(--risk)", info: "var(--info)", muted: "var(--fg-tertiary)" };
+  const [hov, setHov] = useStateSG(null);
+  const poly = pillars.map((p, i) => { const rad = R * (0.45 + 0.55 * (p.value ?? (p.tone === "good" ? 0.9 : p.tone === "warn" ? 0.6 : p.tone === "risk" ? 0.4 : 0.5))); const [x, y] = pt(i, rad); return `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`; }).join(" ") + " Z";
+  return (
+    <svg viewBox={`0 0 ${size} ${size}`} width="100%" height={size} style={{ display: "block", overflow: "visible", maxWidth: size, margin: "0 auto" }}>
+      <defs><radialGradient id="orbGlow"><stop offset="0%" stopColor="var(--accent)" stopOpacity="0.12" /><stop offset="100%" stopColor="var(--accent)" stopOpacity="0" /></radialGradient></defs>
+      <circle cx={cx} cy={cy} r={R + 10} fill="url(#orbGlow)" />
+      {[0.5, 0.75, 1].map((p) => <circle key={p} cx={cx} cy={cy} r={R * p} fill="none" stroke="var(--border-subtle)" strokeWidth="1" />)}
+      {pillars.map((_, i) => { const [x, y] = pt(i); return <line key={i} x1={cx} y1={cy} x2={x} y2={y} stroke="var(--border-subtle)" strokeWidth="0.7" />; })}
+      <path d={poly} fill="color-mix(in srgb, var(--accent) 12%, transparent)" stroke="var(--accent)" strokeWidth="1.6" strokeLinejoin="round" className="scaleIn" style={{ transformOrigin: "center" }} />
+      {pillars.map((p, i) => {
+        const rad = R * (0.45 + 0.55 * (p.value ?? (p.tone === "good" ? 0.9 : p.tone === "warn" ? 0.6 : p.tone === "risk" ? 0.4 : 0.5)));
+        const [x, y] = pt(i, rad); const col = toneColor[p.tone] || toneColor.muted;
+        const [lx, ly] = pt(i, R + 22);
+        return <g key={i} onMouseEnter={() => interactive && setHov(i)} onMouseLeave={() => setHov(null)} style={{ cursor: interactive ? "pointer" : "default" }}>
+          <circle cx={x} cy={y} r={hov === i ? 8 : 6} fill={col} style={{ filter: `drop-shadow(0 2px 4px color-mix(in srgb, ${col} 45%, transparent))`, transition: "r var(--t-fast)" }} className="fade" />
+          <text x={lx} y={ly} fontSize="9.5" fontWeight="700" textAnchor="middle" dominantBaseline="middle" fill={hov === i ? col : "var(--fg-secondary)"}>{labels[i]}</text>
+        </g>;
+      })}
+    </svg>
+  );
+}
+
+/* ── live status dot with pulse ── */
+function LiveDot({ tone = "good", size = 8, label }) {
+  const col = tone === "muted" ? "var(--fg-tertiary)" : `var(--${tone})`;
+  return <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+    <span style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
+      <span className="live-dot" style={{ position: "absolute", inset: 0, borderRadius: 99, background: col }} />
+    </span>
+    {label && <span style={{ fontSize: 11, fontWeight: 600, color: "var(--fg-secondary)" }}>{label}</span>}
+  </span>;
+}
+
+/* ── graded horizontal score bar ── */
+function ScoreBar({ value, height = 8 }) {
+  const g = grade(value);
+  return <div style={{ position: "relative", height, background: "var(--bg-inset)", borderRadius: 99, overflow: "hidden" }}>
+    <div style={{ position: "absolute", inset: 0, background: "linear-gradient(90deg, var(--risk) 0%, var(--warn) 50%, var(--good) 100%)", opacity: 0.22 }} />
+    <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${value}%`, background: g.color, borderRadius: 99, transition: "width 1100ms var(--ease-soft)" }} />
+  </div>;
+}
+
+/* ── semicircle gauge (strain / recovery) ── */
+function HalfGauge({ value, max = 100, size = 120, color = "var(--accent)", label, unit }) {
+  const r = size / 2 - 10, cx = size / 2, cy = size / 2;
+  const circ = Math.PI * r; // half
+  const [off, setOff] = useStateSG(circ);
+  useEffectSG(() => { const t = setTimeout(() => setOff(circ * (1 - value / max)), 60); return () => clearTimeout(t); }, [value]);
+  return <div style={{ position: "relative", width: size, height: size / 2 + 14 }}>
+    <svg width={size} height={size / 2 + 14} viewBox={`0 0 ${size} ${size / 2 + 14}`}>
+      <path d={`M10 ${cy} A ${r} ${r} 0 0 1 ${size - 10} ${cy}`} fill="none" stroke="var(--bg-inset)" strokeWidth="9" strokeLinecap="round" />
+      <path d={`M10 ${cy} A ${r} ${r} 0 0 1 ${size - 10} ${cy}`} fill="none" stroke={color} strokeWidth="9" strokeLinecap="round" strokeDasharray={circ} strokeDashoffset={off} style={{ transition: "stroke-dashoffset 1100ms var(--ease-soft)" }} />
+    </svg>
+    <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, textAlign: "center" }}>
+      <div className="tnum" style={{ fontSize: size * 0.2, fontWeight: 800, color, lineHeight: 1 }}><CountUp value={value} decimals={unit === "x" ? 1 : 0} />{unit && unit !== "x" ? unit : ""}</div>
+      <div style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: "0.1em", color: "var(--fg-tertiary)", marginTop: 2 }}>{label}</div>
+    </div>
+  </div>;
+}
+
+window.Sig = { grade, useCountUp, CountUp, MetronScore, MiniScore, OrbitalPillars, LiveDot, ScoreBar, HalfGauge };

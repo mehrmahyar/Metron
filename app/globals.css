@@ -1,0 +1,929 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ───────────────────────────────────────────────────────────────
+   Metron V2 — "Sport · Bevel-clean" tokens.
+   Warm-white canvas, generous radii, soft warm-tinted shadows.
+   Light-only. Brand accent is deepened teal (not the philosophy's orange).
+   V1 aliases (--accent-primary, --status-good, --radius-md, --shadow-md…)
+   coexist with canonical V2 names so existing styles continue to work.
+   ─────────────────────────────────────────────────────────────── */
+:root {
+  /* Surfaces — warm whites (Bevel-soft) */
+  --bg-base: #F7F6F2;
+  --bg-surface: #FFFFFF;
+  --bg-raised: #FFFFFF;
+  --bg-inset: #F1F0EA;
+  --bg-subtle: #F3F2EC;
+  --bg-tint: #EAF4F2;            /* faint teal wash for hero/decision-brief panels */
+  --bg-glass: rgba(255,255,255,0.78);
+
+  /* Foreground */
+  --fg-primary: #1A1A1E;
+  --fg-secondary: #62626C;
+  --fg-tertiary: #9C9CA4;
+  --fg-inverse: #FFFFFF;
+
+  /* Borders — soft, low-contrast */
+  --border-subtle: #ECEAE2;
+  --border-default: #DEDCD2;
+  --border-strong: #C6C3B7;
+
+  /* Accent — Metron deepened teal (philosophy machinery, teal-derived) */
+  --accent: #1C6E66;
+  --accent-hover: #165A53;
+  --accent-active: #114843;
+  --accent-soft: #DCEFEC;
+  --accent-ink: #0E433E;
+  --accent-grad: linear-gradient(135deg, #3A8F87 0%, #1C6E66 52%, #114843 100%);
+  --accent-glow: 0 10px 26px rgba(28,110,102,0.26);
+  /* V1 aliases */
+  --accent-primary: var(--accent);
+  --accent-primary-hover: var(--accent-hover);
+  --accent-primary-active: var(--accent-active);
+
+  /* Grade / status palette — calm, distinct from accent */
+  --good: #18A05A; --good-soft: #E2F4E9; --good-ink: #0C5E34;
+  --warn: #E08A0B; --warn-soft: #FBEFD7; --warn-ink: #875309;
+  --risk: #E0433A; --risk-soft: #FBE5E2; --risk-ink: #8C2019;
+  --info: #2E6BE6; --info-soft: #E5EDFB; --info-ink: #1B4894;
+  /* V1 aliases */
+  --status-good: var(--good); --status-good-subtle: var(--good-soft);
+  --status-warn: var(--warn); --status-warn-subtle: var(--warn-soft);
+  --status-risk: var(--risk); --status-risk-subtle: var(--risk-soft);
+  --status-info: var(--info); --status-info-subtle: var(--info-soft);
+
+  /* Data series */
+  --data-planned: #2E6BE6;
+  --data-actual: #1C6E66;
+  --data-target: #C6C3B7;
+  --data-grid: #ECEAE2;
+
+  /* Discipline hues — vivid on white, distinct from accent */
+  --d-strength: #C2410C;
+  --d-running: #2563EB;
+  --d-cycling: #0E9F6E;
+  --d-hyrox: #DC2626;
+  --d-functional: #7C3AED;
+  --d-team: #D97706;
+  --d-general: #64748B;
+
+  /* Radius — generous, friendly (Bevel) */
+  --r-xs: 9px; --r-sm: 13px; --r-md: 17px; --r-lg: 23px; --r-xl: 30px; --r-pill: 999px;
+  /* V1 aliases — point to new scale */
+  --radius-sm: 13px;
+  --radius-md: 17px;
+  --radius-lg: 23px;
+  --radius-xl: 30px;
+
+  /* Motion */
+  --t-fast: 140ms cubic-bezier(0.4,0,0.2,1);
+  --t-mid: 240ms cubic-bezier(0.4,0,0.2,1);
+  --ease-soft: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.5, 0.46, 1);
+  /* V1 aliases */
+  --transition-fast: var(--t-fast);
+  --transition-slow: var(--t-mid);
+  --ease-out-soft: var(--ease-soft);
+
+  /* Elevation — soft, diffuse, warm-tinted brown */
+  --sh-xs: 0 1px 2px rgba(28,26,20,0.05);
+  --sh-sm: 0 2px 6px rgba(28,26,20,0.06), 0 1px 2px rgba(28,26,20,0.04);
+  --sh-md: 0 10px 30px rgba(28,26,20,0.08), 0 2px 8px rgba(28,26,20,0.05);
+  --sh-lg: 0 24px 56px rgba(28,26,20,0.12), 0 8px 20px rgba(28,26,20,0.07);
+  --sh-glow: 0 10px 26px rgba(28,110,102,0.22);
+  --inner-hairline: inset 0 1px 0 rgba(255,255,255,0.7);
+  /* V1 aliases */
+  --shadow-xs: var(--sh-xs);
+  --shadow-sm: var(--sh-sm);
+  --shadow-md: var(--sh-md);
+  --shadow-lg: var(--sh-lg);
+
+  /* Density knob — multiplier for spacing utilities (1 = regular) */
+  --dens: 1;
+
+  --font-sans: var(--font-hanken), "Hanken Grotesk", system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-hanken), "Hanken Grotesk", system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), "Geist Mono", ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0;
+  font-family: var(--font-sans);
+  color: var(--fg-primary);
+  background: var(--bg-base);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+  letter-spacing: -0.01em;
+}
+
+button, input, textarea, select { font: inherit; color: inherit; }
+
+.tab-num, .tnum { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.display { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.04em; }
+.glow-text { text-shadow: none; }
+
+::selection { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+
+/* scrollbars */
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb { background: var(--border-default); border-radius: 99px; border: 3px solid transparent; background-clip: content-box; }
+*::-webkit-scrollbar-thumb:hover { background: var(--border-strong); background-clip: content-box; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+/* V2 entrance helpers (canonical names used by ported components) */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes scaleIn { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: scale(1); } }
+@keyframes growBar { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes drawline { to { stroke-dashoffset: 0; } }
+@keyframes pulseGlow { 0%,100% { opacity: 0.45; transform: scale(1); } 50% { opacity: 0.12; transform: scale(1.9); } }
+.rise { animation: rise 540ms var(--ease-soft) both; }
+.fade { animation: fade 420ms ease both; }
+.scaleIn { animation: scaleIn 380ms var(--ease-soft) both; }
+
+/* live pulse dot — wrap a colored dot with this class for a soft pulsing ring */
+.live-dot { position: relative; }
+.live-dot::after { content: ""; position: absolute; inset: 0; border-radius: 999px; background: inherit; animation: pulseGlow 2s ease-in-out infinite; }
+
+/* subtle grid texture for hero panels */
+.grid-texture {
+  background-image: linear-gradient(var(--border-subtle) 1px, transparent 1px), linear-gradient(90deg, var(--border-subtle) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.lucide { stroke-width: 1.5; }
+
+/* status dots — transition for tone changes */
+.dot {
+  width: 8px; height: 8px; border-radius: 99px;
+  display: inline-block; flex-shrink: 0;
+  transition: background var(--transition-slow, 220ms ease);
+}
+.dot.good { background: var(--good); }
+.dot.warn { background: var(--warn); }
+.dot.risk { background: var(--risk); }
+.dot.info { background: var(--info); }
+.dot.accent { background: var(--accent); }
+.dot.muted { background: var(--fg-tertiary); }
+
+/* hairline divider */
+.hr { height: 1px; background: var(--border-subtle); }
+
+/* badges — softer letter-spacing, tinted backgrounds, transition for tone changes */
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11px; font-weight: 500;
+  padding: 3px 8px; border-radius: 6px;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  transition: background var(--transition-fast, 120ms ease), color var(--transition-fast, 120ms ease);
+}
+.badge.good { background: var(--status-good-subtle); color: var(--status-good); }
+.badge.warn { background: var(--status-warn-subtle); color: var(--status-warn); }
+.badge.risk { background: var(--status-risk-subtle); color: var(--status-risk); }
+.badge.info { background: var(--status-info-subtle); color: var(--status-info); }
+.badge.neutral { background: var(--bg-inset); color: var(--fg-secondary); }
+
+/* buttons */
+.btn {
+  font-family: inherit;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  border: 1px solid transparent; cursor: pointer;
+  font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em;
+  padding: 9px 16px; border-radius: var(--r-sm);
+  transition: background var(--t-fast), transform var(--t-fast), box-shadow var(--t-fast);
+}
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: translateY(0); }
+.btn-primary { background: var(--accent); color: var(--fg-inverse); box-shadow: var(--sh-xs); }
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-secondary { background: var(--bg-surface); color: var(--fg-primary); border-color: var(--border-default); }
+.btn-secondary:hover { background: var(--bg-inset); }
+.btn-ghost { background: transparent; color: var(--fg-secondary); }
+.btn-ghost:hover { background: var(--bg-inset); color: var(--fg-primary); }
+.btn-soft { background: var(--accent-soft); color: var(--accent-ink); }
+.btn-soft:hover { background: color-mix(in srgb, var(--accent) 18%, var(--bg-surface)); }
+.btn-danger { background: var(--risk); color: #fff; }
+
+/* card — slightly softer corner, transition for tone/state changes */
+.card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  box-shadow: var(--shadow-xs);
+  transition: background var(--transition-fast, 120ms ease), border-color var(--transition-fast, 120ms ease), box-shadow var(--transition-fast, 120ms ease);
+}
+
+/* ───────────────────────────────────────────────────────────────
+   Metric cards — the dashboard strip's material layer. Shared template:
+   tinted icon chip → label → hero value → caption, with elevation and a
+   hover-lift on the ones that link somewhere.
+   ─────────────────────────────────────────────────────────────── */
+.metric-card {
+  position: relative;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 126px;
+  overflow: hidden;
+  transition: transform var(--transition-fast) var(--ease-out-soft),
+              box-shadow var(--transition-fast),
+              border-color var(--transition-fast);
+}
+/* a faint tinted wash in the top-right corner gives each card a hint of its
+   accent colour without shouting. --tone is set per-card inline. */
+.metric-card::after {
+  content: "";
+  position: absolute;
+  top: -40px;
+  right: -40px;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: var(--tone, var(--accent-primary));
+  opacity: 0.06;
+  pointer-events: none;
+}
+.metric-card.is-link { cursor: pointer; }
+.metric-card.is-link:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-default);
+}
+.metric-card.is-link:active { transform: translateY(0); }
+
+.metric-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* gentle staggered entrance for the strip */
+@keyframes metron-rise {
+  from { opacity: 0; transform: translateY(7px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-rise { animation: metron-rise 420ms var(--ease-out-soft) both; }
+
+/* Opt-in hover lift for interactive cards (clients, exercises, list tiles…).
+   Pair with an inline base box-shadow so the resting state has depth too. */
+.lift-card {
+  transition: transform var(--transition-fast) var(--ease-out-soft),
+              box-shadow var(--transition-fast),
+              border-color var(--transition-fast);
+}
+.lift-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-default);
+}
+.lift-card:active { transform: translateY(0); }
+
+/* screen frame */
+.screen {
+  min-height: 100%;
+  background: var(--bg-base);
+  font-family: var(--font-sans);
+  color: var(--fg-primary);
+  padding-top: 50px; /* iOS status bar safe area */
+  padding-bottom: 96px;
+}
+
+/* topbar */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px 12px;
+  gap: 12px;
+}
+
+/* Quick action chips that sit next to search/bell in the topbar */
+.quick-action {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 99px;
+  background: var(--bg-inset);
+  color: var(--fg-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background var(--transition-fast, 120ms ease), color var(--transition-fast, 120ms ease);
+  white-space: nowrap;
+}
+.quick-action:hover {
+  background: var(--border-subtle);
+  color: var(--fg-primary);
+}
+.quick-action svg {
+  width: 14px; height: 14px; opacity: 0.85;
+}
+/* Hide the labels on narrow screens to keep the topbar tidy. */
+@media (max-width: 900px) {
+  .quick-action span { display: none; }
+  .quick-action { padding: 0; width: 32px; justify-content: center; }
+}
+.topbar-title { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+.topbar-sub { font-size: 12px; color: var(--fg-secondary); margin-top: 2px; letter-spacing: 0; }
+
+/* bottom nav */
+.bottomnav {
+  position: fixed; left: 0; right: 0; bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--tabs, 5), 1fr);
+  padding: 8px 4px 28px;
+  background: rgba(255,255,255,0.92);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-top: 1px solid var(--border-subtle);
+  z-index: 40;
+}
+.bottomnav-item {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 6px 4px;
+  font-size: 10px; font-weight: 500; letter-spacing: 0;
+  color: var(--fg-tertiary);
+  cursor: pointer;
+  text-decoration: none;
+  transition: color var(--transition-fast, 120ms ease);
+}
+.bottomnav-item.active { color: var(--accent-primary); }
+.bottomnav-item svg { width: 22px; height: 22px; }
+
+/* pillar tile */
+.pillar-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.pillar-card .row1 { display: flex; align-items: center; justify-content: space-between; }
+.pillar-card .name {
+  font-size: 12px;
+  color: var(--fg-tertiary);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.pillar-card .value { font-size: 19px; font-weight: 600; letter-spacing: -0.02em; }
+.pillar-card .evidence { font-size: 11px; color: var(--fg-tertiary); line-height: 1.4; }
+
+/* priority queue item */
+.pri-item {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 14px 14px 12px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.pri-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.pri-name { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.pri-meta { font-size: 11px; color: var(--fg-tertiary); margin-top: 2px; }
+.pri-body { font-size: 13px; color: var(--fg-secondary); line-height: 1.5; }
+.pri-body b { color: var(--fg-primary); font-weight: 500; }
+.pri-actions { display: flex; gap: 8px; }
+.pri-actions .btn { flex: 1; padding: 8px 10px; font-size: 12px; }
+
+/* sparkline placeholder */
+.spark { height: 28px; }
+
+/* stat tile */
+.stat-tile {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 12px 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+.stat-tile .label {
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--fg-tertiary);
+  font-weight: 500;
+}
+.stat-tile .value { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.stat-tile .trend { font-size: 11px; font-weight: 500; }
+.stat-tile .source { font-size: 11px; color: var(--fg-tertiary); }
+
+/* section label — calmed: sentence-case, lower contrast, slightly more bottom margin */
+.section-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg-tertiary);
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 0 20px;
+  margin-top: 16px;
+  margin-bottom: 10px;
+}
+
+/* reply box */
+.reply-box {
+  background: var(--bg-inset);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--fg-tertiary);
+}
+
+/* slider track */
+.slider-track {
+  height: 6px; background: var(--bg-inset); border-radius: 999px; position: relative;
+}
+.slider-thumb {
+  position: absolute; top: 50%; transform: translate(-50%, -50%);
+  width: 18px; height: 18px; background: var(--accent-primary);
+  border-radius: 99px; border: 3px solid var(--bg-surface);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+}
+.slider-fill {
+  position: absolute; left: 0; top: 0; bottom: 0;
+  background: var(--accent-primary); border-radius: 999px;
+  opacity: 0.7;
+}
+
+/* workout set row */
+.set-row {
+  display: grid;
+  grid-template-columns: 28px 1fr 1fr 1fr 40px;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.set-row:last-child { border-bottom: none; }
+.set-row .num { font-size: 13px; color: var(--fg-tertiary); font-variant-numeric: tabular-nums; font-weight: 500; }
+.set-row .field { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.set-row .field-sub { font-size: 11px; color: var(--fg-tertiary); letter-spacing: 0; text-transform: none; }
+.set-row.done .field { color: var(--fg-secondary); }
+.set-row.done { opacity: 0.7; }
+
+.tap-circle {
+  width: 32px; height: 32px; border-radius: 99px;
+  border: 1.5px solid var(--border-default);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: all 120ms ease;
+}
+.tap-circle.done { background: var(--accent-primary); border-color: var(--accent-primary); color: white; }
+
+/* chart card */
+.chart-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.chart-card .q { font-size: 14px; font-weight: 500; padding: 14px 14px 0; letter-spacing: -0.01em; }
+.chart-card .conclusion { font-size: 13px; padding: 0 14px 4px; color: var(--fg-primary); font-weight: 500; }
+.chart-card .source { font-size: 11px; color: var(--fg-tertiary); padding: 0 14px 14px; }
+
+/* focus ring */
+:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+/* reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ───────────────────────────────────────────────────────────────
+   AppShell — responsive container for authenticated routes.
+   Replaces the iOS PhoneShell. On mobile renders full-bleed with
+   the existing BottomNav fixed to the viewport. On tablet/desktop
+   adds a vertical AppSidebar to the left and centers the screen
+   column at its current width — no inner content reflow.
+   ─────────────────────────────────────────────────────────────── */
+html, body {
+  background: var(--bg-base);
+}
+body { min-height: 100dvh; }
+
+.app-shell {
+  min-height: 100dvh;
+  background: var(--bg-base);
+  display: flex;
+  flex-direction: column;
+}
+.app-shell-panel { display: contents; }
+.app-shell-sidebar { display: none; }
+.app-shell-mobile-nav { display: block; }
+.app-shell-main {
+  flex: 1;
+  min-width: 0;
+  display: block;
+}
+.app-shell-topbar { display: none; }
+.app-shell-scroll { display: block; }
+.app-shell-screen {
+  width: 100%;
+  max-width: 100%;
+  margin: 0 auto;
+  /* Bottom padding mirrors the previous fixed BottomNav height so the last
+     content row isn't covered by the nav on mobile. */
+  padding-bottom: 84px;
+}
+
+@media (min-width: 768px) {
+  /* V2: sidebar + main float inside a rounded, shadowed panel on inset bg */
+  .app-shell {
+    height: 100dvh;
+    background: var(--bg-inset);
+    padding: 14px;
+  }
+  .app-shell-panel {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    border-radius: var(--r-lg);
+    overflow: hidden;
+    background: var(--bg-base);
+    border: 1px solid var(--border-default);
+    box-shadow: var(--sh-md);
+  }
+  .app-shell-sidebar {
+    display: block;
+    flex: 0 0 auto;
+    width: 220px;
+    border-right: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    height: 100%;
+    overflow-y: auto;
+  }
+  .app-shell-mobile-nav { display: none; }
+  .app-shell-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .app-shell-topbar {
+    display: block;
+    flex-shrink: 0;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .app-shell-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    justify-content: center;
+    padding: 28px 32px 40px;
+  }
+  .app-shell-screen {
+    width: 100%;
+    max-width: 1100px;
+    padding-bottom: 16px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .app-shell-screen { max-width: 1140px; }
+}
+
+@media (min-width: 1600px) {
+  .app-shell-scroll { padding: 32px 44px 52px; }
+  .app-shell-screen { max-width: 1220px; }
+}
+
+/* Inside the wider desktop column, grids that were hard-coded to a
+   small number of equal columns benefit from auto-fit reflow so tiles
+   stay readable (not oversized) and lines (charts) get more breathing
+   room. These rules only fire on tablet+ so mobile layouts are
+   pixel-identical to before. */
+@media (min-width: 768px) {
+  /* The retired iOS status-bar safe-area padding is no longer needed on
+     desktop; bottom-nav padding likewise (sidebar replaces it). */
+  .app-shell-screen .screen {
+    padding-top: 8px;
+    padding-bottom: 24px;
+  }
+  /* Pillar tile rows: tile keeps minimum width, columns scale by container */
+  .pillar-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+  }
+  /* ChartShell card grows to fill its column on desktop. */
+  .chart-card { width: 100%; }
+  /* The default page-internal containers (which set their own
+     padding) keep their existing left/right padding; we only let
+     them stretch to the full column width. */
+  .screen > * { width: 100%; }
+}
+
+/* ───────────────────────── Coach home (V2 decision loop) ───────────────────────── */
+.coach-home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+@media (max-width: 980px) {
+  .coach-home-grid { grid-template-columns: 1fr; }
+}
+
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 12px;
+}
+.section-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.section-head-sub { font-size: 12px; color: var(--fg-tertiary); font-weight: 500; }
+.section-head-action {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+/* StatCard */
+.statcard {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  padding: 15px 16px;
+  box-shadow: var(--sh-xs);
+  transition: transform var(--t-fast) var(--ease-soft), box-shadow var(--t-fast), border-color var(--t-fast);
+}
+.statcard[data-link]:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sh-md);
+  border-color: var(--border-default);
+}
+.statcard-wash {
+  position: absolute;
+  top: -30px;
+  right: -30px;
+  width: 90px;
+  height: 90px;
+  border-radius: 99px;
+  opacity: 0.07;
+  pointer-events: none;
+}
+.statcard-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-xs);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.statcard-label { font-size: 12px; color: var(--fg-secondary); font-weight: 600; margin-top: 14px; }
+.statcard-value { display: flex; align-items: baseline; gap: 3px; margin-top: 3px; }
+.statcard-value .tab-num { font-size: 27px; font-weight: 700; letter-spacing: -0.03em; }
+.statcard-unit { font-size: 13px; color: var(--fg-tertiary); font-weight: 600; }
+.statcard-sub { font-size: 11.5px; color: var(--fg-tertiary); margin-top: 3px; }
+
+@media (max-width: 720px) {
+  .statcard-label { margin-top: 10px; }
+}
+
+/* ───────────────────────── Coach topbar (V2) ───────────────────────── */
+.coach-topbar {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--bg-surface) 80%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.coach-topbar-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  max-width: 380px;
+  padding: 9px 13px;
+  background: var(--bg-inset);
+  border-radius: var(--r-sm);
+  color: var(--fg-tertiary);
+}
+.coach-topbar-search input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  font-size: 13.5px;
+  color: var(--fg-primary);
+  outline: none;
+  min-width: 0;
+}
+.coach-topbar-icon {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 99px;
+  border: none;
+  background: transparent;
+  color: var(--fg-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--t-fast);
+}
+.coach-topbar-icon:hover { background: var(--bg-inset); color: var(--fg-primary); }
+.coach-topbar-dot {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--risk);
+  border: 1.5px solid var(--bg-surface);
+}
+.coach-topbar-add { text-decoration: none; padding: 8px 14px; font-size: 13px; }
+
+/* ───────────────────────────── App Sidebar (V2) ───────────────────────────── */
+.app-sidebar {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 6px;
+}
+.app-sidebar-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 20px 14px;
+}
+.app-sidebar-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--accent-grad);
+  box-shadow: var(--sh-glow);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.app-sidebar-brand {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: var(--fg-primary);
+}
+.app-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  padding: 8px 12px;
+  overflow-y: auto;
+}
+.app-sidebar-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--fg-secondary);
+  text-decoration: none;
+  letter-spacing: -0.01em;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.app-sidebar-item:hover {
+  background: var(--bg-inset);
+  color: var(--fg-primary);
+}
+.app-sidebar-item.active {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+.app-sidebar-item-bar {
+  position: absolute;
+  left: -12px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.app-sidebar-item svg { width: 18px; height: 18px; }
+.app-sidebar-foot {
+  padding: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+.app-sidebar-user {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 10px;
+  border-radius: var(--r-sm);
+}
+.app-sidebar-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  flex-shrink: 0;
+}
+.app-sidebar-user-text { flex: 1; min-width: 0; }
+.app-sidebar-user-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--fg-primary);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-sidebar-user-meta {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--fg-tertiary);
+  margin-top: 2px;
+}
+.app-sidebar-signout-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 99px;
+  border: none;
+  background: transparent;
+  color: var(--fg-tertiary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast);
+  flex-shrink: 0;
+}
+.app-sidebar-signout-icon:hover { background: var(--bg-inset); color: var(--fg-primary); }
+
+/* On desktop, the BottomNav inside .app-shell-mobile-nav is hidden by
+   the wrapper rule above, so the existing fixed positioning continues to
+   work correctly on mobile and never appears on desktop. */
+
+/* Canvas index — multi-phone grid like REVISION/Metron/design-canvas */
+.canvas-stage {
+  min-height: 100dvh;
+  background: #E8E6E1;
+  padding: 48px 24px 120px;
+}
+.canvas-section { max-width: 1280px; margin: 0 auto 48px; }
+.canvas-section-head h2 {
+  font-size: 26px; font-weight: 600; letter-spacing: -0.02em;
+  margin: 0 0 4px;
+}
+.canvas-section-head p {
+  font-size: 14px; color: #6B6B6B; margin: 0 0 20px;
+}
+.canvas-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  gap: 32px;
+  align-items: start;
+}
+.canvas-artboard { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.canvas-artboard .label {
+  font-size: 12px; font-weight: 500; color: #6B6B6B;
+  letter-spacing: 0.02em;
+}

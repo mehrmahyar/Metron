@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Nora avatar">
+  <rect width="120" height="120" rx="28" fill="#edf3f1"/>
+  <circle cx="60" cy="47" r="24" fill="#d7a84f"/>
+  <path d="M25 106c6-26 20-40 35-40s29 14 35 40" fill="#8a88d6"/>
+  <circle cx="51" cy="46" r="3" fill="#101316"/>
+  <circle cx="69" cy="46" r="3" fill="#101316"/>
+  <path d="M51 58c6 5 12 5 18 0" fill="none" stroke="#101316" stroke-width="4" stroke-linecap="round"/>
+  <path d="M33 48c-1-24 12-36 29-36 17 0 28 13 26 35-12-13-32-15-55 1z" fill="#222832"/>
+</svg>

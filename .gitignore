@@ -1,0 +1,13 @@
+.next
+node_modules
+.env
+.env.local
+dist
+coverage
+*.log
+.DS_Store
+tsconfig.tsbuildinfo
+
+# Local SQLite database — friend re-seeds via `npm run db:push && npm run db:seed`
+prisma/*.db
+prisma/*.db-journal

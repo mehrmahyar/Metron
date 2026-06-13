@@ -1,0 +1,139 @@
+/* ───────────────────────────────────────────────────────────────
+   METRON — "Sport · Bevel-clean" design language
+   Bright, athletic, premium-light. Warm-white canvas, soft rounded
+   cards with generous breathing room, a confident electric-orange
+   pop, and calm-but-rich data viz. Light only.
+   ─────────────────────────────────────────────────────────────── */
+
+:root, [data-theme="light"], [data-theme="dark"] {
+  /* Surfaces — warm whites (Bevel-soft) */
+  --bg-base: #F7F6F2;
+  --bg-surface: #FFFFFF;
+  --bg-raised: #FFFFFF;
+  --bg-inset: #F1F0EA;
+  --bg-subtle: #F3F2EC;
+  --bg-tint: #FFF1EB;          /* faint warm orange wash for hero panels */
+  --bg-glass: rgba(255,255,255,0.78);
+
+  /* Foreground */
+  --fg-primary: #1A1A1E;
+  --fg-secondary: #62626C;
+  --fg-tertiary: #9C9CA4;
+  --fg-inverse: #FFFFFF;
+
+  /* Borders — soft, low-contrast */
+  --border-subtle: #ECEAE2;
+  --border-default: #DEDCD2;
+  --border-strong: #C6C3B7;
+
+  /* Accent — electric athletic orange */
+  --accent: #FF5A2C;
+  --accent-hover: #ED4A1F;
+  --accent-active: #CC3D17;
+  --accent-soft: #FFE7DD;
+  --accent-ink: #9A3214;
+  --accent-grad: linear-gradient(135deg, #FF7A4D 0%, #FF5A2C 52%, #EE4A1F 100%);
+  --accent-glow: 0 10px 26px rgba(255,90,44,0.26);
+
+  /* Grade / status palette — calm, distinct from accent */
+  --good: #18A05A;   --good-soft: #E2F4E9;   --good-ink: #0C5E34;
+  --warn: #E08A0B;   --warn-soft: #FBEFD7;   --warn-ink: #875309;
+  --risk: #E0433A;   --risk-soft: #FBE5E2;   --risk-ink: #8C2019;
+  --info: #2E6BE6;   --info-soft: #E5EDFB;   --info-ink: #1B4894;
+
+  /* Data series */
+  --data-planned: #2E6BE6;
+  --data-actual: #FF5A2C;
+  --data-target: #C6C3B7;
+  --data-grid: #ECEAE2;
+
+  /* Discipline hues — vivid on white, distinct from accent */
+  --d-strength: #C2410C;
+  --d-running: #2563EB;
+  --d-cycling: #0E9F6E;
+  --d-hyrox: #DC2626;
+  --d-functional: #7C3AED;
+  --d-team: #D97706;
+  --d-general: #64748B;
+
+  /* Radius — generous, friendly (Bevel) */
+  --r-xs: 9px; --r-sm: 13px; --r-md: 17px; --r-lg: 23px; --r-xl: 30px; --r-pill: 999px;
+
+  /* Elevation — soft, diffuse, warm-tinted */
+  --sh-xs: 0 1px 2px rgba(28,26,20,0.05);
+  --sh-sm: 0 2px 6px rgba(28,26,20,0.06), 0 1px 2px rgba(28,26,20,0.04);
+  --sh-md: 0 10px 30px rgba(28,26,20,0.08), 0 2px 8px rgba(28,26,20,0.05);
+  --sh-lg: 0 24px 56px rgba(28,26,20,0.12), 0 8px 20px rgba(28,26,20,0.07);
+  --sh-glow: 0 10px 26px rgba(255,90,44,0.22);
+  --inner-hairline: inset 0 1px 0 rgba(255,255,255,0.7);
+
+  /* Motion */
+  --t-fast: 140ms cubic-bezier(0.4,0,0.2,1);
+  --t-mid: 240ms cubic-bezier(0.4,0,0.2,1);
+  --ease-soft: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.5, 0.46, 1);
+
+  --font-sans: "Hanken Grotesk", system-ui, -apple-system, sans-serif;
+  --font-display: "Hanken Grotesk", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+}
+
+/* ───────────────────────── base ───────────────────────── */
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0;
+  font-family: var(--font-sans);
+  color: var(--fg-primary);
+  background: var(--bg-base);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  letter-spacing: -0.011em;
+}
+body { min-height: 100dvh; }
+button, input, textarea, select { font: inherit; color: inherit; }
+::selection { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+
+.tnum { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.display { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.04em; }
+.glow-text { text-shadow: none; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+/* scrollbars */
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb { background: var(--border-default); border-radius: 99px; border: 3px solid transparent; background-clip: content-box; }
+*::-webkit-scrollbar-thumb:hover { background: var(--border-strong); background-clip: content-box; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+/* entrance helpers */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes scaleIn { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: scale(1); } }
+@keyframes growBar { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes drawline { to { stroke-dashoffset: 0; } }
+@keyframes pulseGlow { 0%,100% { opacity: 0.45; transform: scale(1); } 50% { opacity: 0.12; transform: scale(1.9); } }
+@keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+@keyframes slideIn { from { transform: translateX(40px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+.rise { animation: rise 540ms var(--ease-soft) both; }
+.fade { animation: fade 420ms ease both; }
+.scaleIn { animation: scaleIn 380ms var(--ease-soft) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* live pulse dot */
+.live-dot { position: relative; }
+.live-dot::after { content: ""; position: absolute; inset: 0; border-radius: 999px; background: inherit; animation: pulseGlow 2s ease-in-out infinite; }
+
+.dot { width: 8px; height: 8px; border-radius: 99px; display: inline-block; flex-shrink: 0; }
+.dot.good { background: var(--good); } .dot.warn { background: var(--warn); }
+.dot.risk { background: var(--risk); } .dot.info { background: var(--info); }
+.dot.muted { background: var(--fg-tertiary); }
+
+/* subtle grid texture for hero panels (very faint on light) */
+.grid-texture {
+  background-image: linear-gradient(var(--border-subtle) 1px, transparent 1px), linear-gradient(90deg, var(--border-subtle) 1px, transparent 1px);
+  background-size: 28px 28px;
+}

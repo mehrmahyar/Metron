@@ -1,0 +1,66 @@
+/* Metron V2 — icon set (lucide-style, 1.6 stroke). Exported to window. */
+const Svg = ({ size = 20, children, fill = "none", ...p }) =>
+  React.createElement("svg", { width: size, height: size, viewBox: "0 0 24 24", fill, stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round", ...p }, children);
+
+const P = (d) => React.createElement("path", { d });
+const Cr = (cx, cy, r) => React.createElement("circle", { cx, cy, r });
+const L = (x1, y1, x2, y2) => React.createElement("line", { x1, y1, x2, y2 });
+
+const Icons = {
+  Home: (p) => <Svg {...p}>{P("M3 10.5 12 3l9 7.5")}{P("M5 9.5V21h14V9.5")}</Svg>,
+  Users: (p) => <Svg {...p}>{Cr(9,7,3.2)}{P("M2.5 21c0-3.6 3-6 6.5-6s6.5 2.4 6.5 6")}{P("M16 4.2A3.2 3.2 0 0 1 16 11")}{P("M17.5 21c0-2.4-.9-4.3-2.3-5.5")}</Svg>,
+  User: (p) => <Svg {...p}>{Cr(12,8,3.6)}{P("M4.5 21c0-3.8 3.2-6.5 7.5-6.5s7.5 2.7 7.5 6.5")}</Svg>,
+  Book: (p) => <Svg {...p}>{P("M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z")}{P("M4 20.5A2.5 2.5 0 0 1 6.5 18H20")}</Svg>,
+  Dumbbell: (p) => <Svg {...p}>{P("M6.5 6.5 17.5 17.5")}{P("M3 8l1.5-1.5 3 3L5 12z")}{P("M21 16l-1.5 1.5-3-3L19 11z")}{P("M8 5 9.5 6.5")}{P("M16 19 17.5 17.5")}</Svg>,
+  Calendar: (p) => <Svg {...p}>{React.createElement("rect",{x:3.5,y:5,width:17,height:16,rx:2.5})}{L(3.5,9.5,20.5,9.5)}{L(8,3,8,6)}{L(16,3,16,6)}</Svg>,
+  Inbox: (p) => <Svg {...p}>{P("M3.5 13h4l1.5 2.5h6L16.5 13h4")}{P("M3.5 13 6 5.5A2 2 0 0 1 8 4h8a2 2 0 0 1 2 1.5L20.5 13v5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z")}</Svg>,
+  Chart: (p) => <Svg {...p}>{P("M4 4v16h16")}{P("M7.5 14l3-3.5 3 2.5 4-5")}</Svg>,
+  Report: (p) => <Svg {...p}>{P("M6 3h8l4 4v14H6z")}{P("M14 3v4h4")}{L(9,12,15,12)}{L(9,16,15,16)}</Svg>,
+  Settings: (p) => <Svg {...p}>{Cr(12,12,3)}{P("M12 2.5v2.5M12 19v2.5M4.5 4.5l1.8 1.8M17.7 17.7l1.8 1.8M2.5 12H5M19 12h2.5M4.5 19.5l1.8-1.8M17.7 6.3l1.8-1.8")}</Svg>,
+  Bell: (p) => <Svg {...p}>{P("M6 9a6 6 0 0 1 12 0c0 5 1.5 6 2 7H4c.5-1 2-2 2-7")}{P("M10 20a2 2 0 0 0 4 0")}</Svg>,
+  Search: (p) => <Svg {...p}>{Cr(11,11,7)}{L(16,16,21,21)}</Svg>,
+  Plus: (p) => <Svg {...p}>{L(12,5,12,19)}{L(5,12,19,12)}</Svg>,
+  ChevR: (p) => <Svg {...p}>{P("M9 5l7 7-7 7")}</Svg>,
+  ChevL: (p) => <Svg {...p}>{P("M15 5l-7 7 7 7")}</Svg>,
+  ChevD: (p) => <Svg {...p}>{P("M5 9l7 7 7-7")}</Svg>,
+  Send: (p) => <Svg {...p}>{P("M4 12 20 4l-6 16-3-7z")}</Svg>,
+  Sparkle: (p) => <Svg {...p}>{P("M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z")}{P("M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z")}</Svg>,
+  TrendUp: (p) => <Svg {...p}>{P("M3 17l6-6 4 4 8-8")}{P("M15 7h6v6")}</Svg>,
+  TrendDown: (p) => <Svg {...p}>{P("M3 7l6 6 4-4 8 8")}{P("M15 17h6v-6")}</Svg>,
+  Alert: (p) => <Svg {...p}>{P("M12 4 2.5 20h19z")}{L(12,10,12,14)}{L(12,17,12,17.2)}</Svg>,
+  Activity: (p) => <Svg {...p}>{P("M3 12h4l2.5-7 5 16 2.5-9H21")}</Svg>,
+  Target: (p) => <Svg {...p}>{Cr(12,12,8)}{Cr(12,12,4)}{Cr(12,12,0.6)}</Svg>,
+  Clock: (p) => <Svg {...p}>{Cr(12,12,8.5)}{P("M12 7.5V12l3 2")}</Svg>,
+  Flame: (p) => <Svg {...p}>{P("M12 3c1 3-2 4-2 7a2 2 0 0 0 4 0c0-1 2 2 2 4a4 4 0 1 1-8 0c0-4 3-7 4-11z")}</Svg>,
+  Check: (p) => <Svg {...p}>{P("M5 12.5l4.5 4.5L19 6.5")}</Svg>,
+  CheckCircle: (p) => <Svg {...p}>{Cr(12,12,8.5)}{P("M8.5 12.5l2.5 2.5 4.5-5")}</Svg>,
+  Refresh: (p) => <Svg {...p}>{P("M20 11a8 8 0 0 0-14-4l-2 2")}{P("M4 13a8 8 0 0 0 14 4l2-2")}{P("M4 5v4h4M20 19v-4h-4")}</Svg>,
+  Heart: (p) => <Svg {...p}>{P("M12 20S4 14.5 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 5.5-8 11-8 11z")}</Svg>,
+  Moon: (p) => <Svg {...p}>{P("M20 13.5A8 8 0 1 1 10.5 4a6.5 6.5 0 0 0 9.5 9.5z")}</Svg>,
+  Sun: (p) => <Svg {...p}>{Cr(12,12,4.5)}{P("M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19")}</Svg>,
+  More: (p) => <Svg {...p}>{Cr(5,12,1.4)}{Cr(12,12,1.4)}{Cr(19,12,1.4)}</Svg>,
+  Filter: (p) => <Svg {...p}>{P("M3 5h18l-7 8v6l-4-2v-4z")}</Svg>,
+  Grid: (p) => <Svg {...p}>{React.createElement("rect",{x:4,y:4,width:6.5,height:6.5,rx:1.5})}{React.createElement("rect",{x:13.5,y:4,width:6.5,height:6.5,rx:1.5})}{React.createElement("rect",{x:4,y:13.5,width:6.5,height:6.5,rx:1.5})}{React.createElement("rect",{x:13.5,y:13.5,width:6.5,height:6.5,rx:1.5})}</Svg>,
+  List: (p) => <Svg {...p}>{L(8,6,20,6)}{L(8,12,20,12)}{L(8,18,20,18)}{Cr(4,6,0.8)}{Cr(4,12,0.8)}{Cr(4,18,0.8)}</Svg>,
+  Pulse: (p) => <Svg {...p}>{Cr(6,6,2)}{Cr(13,6,2)}{Cr(20,6,2)}{Cr(6,13,2)}{Cr(13,13,2)}{Cr(20,13,2)}{Cr(6,20,2)}{Cr(13,20,2)}{Cr(20,20,2)}</Svg>,
+  Trophy: (p) => <Svg {...p}>{P("M7 4h10v4a5 5 0 0 1-10 0z")}{P("M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3")}{P("M12 13v3M9 20h6M10 16h4l1 4H9z")}</Svg>,
+  Download: (p) => <Svg {...p}>{P("M12 4v10")}{P("M8 11l4 4 4-4")}{P("M5 19h14")}</Svg>,
+  Logout: (p) => <Svg {...p}>{P("M14 4H6v16h8")}{P("M10 12h10")}{P("M17 8l4 4-4 4")}</Svg>,
+  Play: (p) => <Svg {...p} fill="currentColor" stroke="none">{P("M7 4.5v15l13-7.5z")}</Svg>,
+  Pause: (p) => <Svg {...p}>{React.createElement("rect",{x:6,y:5,width:4,height:14,rx:1})}{React.createElement("rect",{x:14,y:5,width:4,height:14,rx:1})}</Svg>,
+  X: (p) => <Svg {...p}>{L(6,6,18,18)}{L(18,6,6,18)}</Svg>,
+  Edit: (p) => <Svg {...p}>{P("M4 20h4l10-10-4-4L4 16z")}{L(13.5,6.5,17.5,10.5)}</Svg>,
+  Zap: (p) => <Svg {...p}>{P("M13 2 4 14h7l-1 8 9-12h-7z")}</Svg>,
+  Layers: (p) => <Svg {...p}>{P("M12 3 21 8l-9 5-9-5z")}{P("M3 13l9 5 9-5")}</Svg>,
+  Mail: (p) => <Svg {...p}>{React.createElement("rect",{x:3,y:5,width:18,height:14,rx:2.5})}{P("M4 7l8 5 8-5")}</Svg>,
+  Lock: (p) => <Svg {...p}>{React.createElement("rect",{x:5,y:11,width:14,height:9,rx:2})}{P("M8 11V8a4 4 0 0 1 8 0v3")}</Svg>,
+  Moon2: (p) => <Svg {...p}>{P("M20 13.5A8 8 0 1 1 10.5 4a6.5 6.5 0 0 0 9.5 9.5z")}</Svg>,
+  ArrowUp: (p) => <Svg {...p}>{P("M12 19V5M6 11l6-6 6 6")}</Svg>,
+  ArrowDown: (p) => <Svg {...p}>{P("M12 5v14M6 13l6 6 6-6")}</Svg>,
+  Dots: (p) => <Svg {...p}>{Cr(12,5,1.4)}{Cr(12,12,1.4)}{Cr(12,19,1.4)}</Svg>,
+  Run: (p) => <Svg {...p}>{Cr(13,4.5,2)}{P("M9 21l2.5-6L9 12l4-2 2 3h3")}{P("M11.5 15 8 13l-3 3")}</Svg>,
+  Bike: (p) => <Svg {...p}>{Cr(6,17,3.5)}{Cr(18,17,3.5)}{P("M6 17l4-7h5l-2-3h-3")}{P("M10 10l5 7")}</Svg>,
+  Moon3: (p) => <Svg {...p}>{Cr(12,12,9)}</Svg>,
+};
+
+window.Icons = Icons;

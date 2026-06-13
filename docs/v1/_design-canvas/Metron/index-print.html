@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Metron — Mobile MVP — PDF</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="tokens.css" />
+
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+  <style>
+    :root {
+      --page-w: 1280px;
+      --page-h: 800px;
+      --page-pad: 56px;
+    }
+    html, body { margin: 0; padding: 0; background: #E8E6E1; font-family: 'Geist', system-ui, sans-serif; color: var(--fg-primary); }
+    #root { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 24px 0; }
+
+    .page {
+      width: var(--page-w);
+      height: var(--page-h);
+      background: var(--bg-base);
+      box-shadow: 0 4px 22px rgba(0,0,0,0.08);
+      overflow: hidden;
+      position: relative;
+      page-break-after: always;
+      break-after: page;
+      box-sizing: border-box;
+    }
+    .page:last-child { page-break-after: auto; break-after: auto; }
+
+    .mono { font-family: 'Geist Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+    .dim { color: var(--fg-tertiary); }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 99px; }
+    .dot.good { background: var(--status-good); }
+
+    /* ─── Cover page ─── */
+    .cover-page { padding: 88px 88px; display: flex; flex-direction: column; justify-content: space-between; background: var(--bg-base); }
+    .cover { display: flex; flex-direction: column; height: 100%; justify-content: space-between; }
+    .cover-tag {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 12px; font-weight: 500; letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--accent-primary);
+    }
+    .cover-tag::before {
+      content: ""; display: inline-block; width: 24px; height: 1.5px; background: var(--accent-primary);
+    }
+    .cover-title { font-size: 120px; font-weight: 600; letter-spacing: -0.04em; line-height: 0.95; margin: 0; }
+    .cover-title .dim { color: var(--fg-tertiary); }
+    .cover-cap { font-size: 18px; color: var(--fg-secondary); line-height: 1.55; max-width: 740px; }
+    .cover-foot { display: flex; gap: 48px; padding-top: 32px; border-top: 1px solid var(--border-subtle); }
+    .cover-foot .lab { font-size: 11px; color: var(--fg-tertiary); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 500; }
+    .cover-foot .val { font-size: 15px; font-weight: 500; margin-top: 4px; }
+
+    /* ─── Section divider ─── */
+    .divider-page { padding: 88px; background: var(--bg-surface); }
+    .divider { display: flex; flex-direction: column; height: 100%; }
+    .divider-num { font-size: 14px; color: var(--accent-primary); font-weight: 600; letter-spacing: 0.08em; }
+    .divider-title { font-size: 64px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; margin: 24px 0 12px; max-width: 800px; }
+    .divider-cap { font-size: 18px; color: var(--fg-secondary); line-height: 1.55; max-width: 720px; margin: 0 0 40px; }
+    .divider-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 32px; max-width: 800px; }
+    .divider-row {
+      display: flex; gap: 12px; align-items: baseline;
+      padding: 12px 0; border-bottom: 1px solid var(--border-subtle);
+      font-size: 15px; font-weight: 500;
+    }
+    .divider-row .mono { color: var(--fg-tertiary); font-size: 12px; font-weight: 600; min-width: 28px; }
+
+    /* ─── Slide page ─── */
+    .slide-page { padding: 0; }
+    .slide {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      height: 100%;
+    }
+    .slide-left {
+      padding: 72px 56px 56px;
+      display: flex; flex-direction: column;
+      background: var(--bg-base);
+    }
+    .slide-tag {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 11px; font-weight: 500; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--accent-primary);
+    }
+    .slide-title {
+      font-size: 56px; font-weight: 600; letter-spacing: -0.025em;
+      line-height: 1.05; margin: 18px 0 16px;
+      text-wrap: balance;
+    }
+    .slide-cap {
+      font-size: 16px; color: var(--fg-secondary);
+      line-height: 1.55; margin: 0;
+      max-width: 480px;
+    }
+    .slide-foot {
+      margin-top: auto;
+      padding-top: 24px;
+      display: flex; justify-content: space-between; align-items: baseline;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .slide-num { font-size: 14px; font-weight: 600; display: flex; align-items: baseline; gap: 4px; }
+    .slide-num .slash { color: var(--fg-tertiary); margin: 0 2px; }
+    .slide-brand { font-size: 11px; color: var(--fg-tertiary); letter-spacing: 0.06em; font-weight: 500; }
+
+    .slide-right {
+      background: var(--bg-inset);
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .slide-right::before {
+      content: ""; position: absolute; inset: 0;
+      background-image: radial-gradient(circle at 50% 30%, rgba(42,111,107,0.04) 0%, transparent 65%);
+    }
+    .phone-wrap {
+      transform: scale(0.82);
+      transform-origin: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* @page rules for print */
+    @page { size: A4 landscape; margin: 0; }
+
+    @media print {
+      html, body { background: white; }
+      #root { padding: 0; gap: 0; }
+      .page {
+        box-shadow: none;
+        page-break-after: always;
+        break-after: page;
+      }
+      .page:last-child { page-break-after: auto; break-after: auto; }
+      /* Force color printing */
+      * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel" data-presets="react" src="ios-frame.jsx"></script>
+  <script type="text/babel" data-presets="react" src="icons.jsx"></script>
+  <script type="text/babel" data-presets="react" src="smart-components.jsx"></script>
+  <script type="text/babel" data-presets="react" src="coach-screens.jsx"></script>
+  <script type="text/babel" data-presets="react" src="metric-screens.jsx"></script>
+  <script type="text/babel" data-presets="react" src="client-screens.jsx"></script>
+  <script type="text/babel" data-presets="react" src="program-screens.jsx"></script>
+  <script type="text/babel" data-presets="react" src="calendar-screens.jsx"></script>
+  <script type="text/babel" data-presets="react" src="comms-screens.jsx"></script>
+  <script type="text/babel" data-presets="react" src="profile-screens.jsx"></script>
+  <script type="text/babel" data-presets="react" src="onboarding-screens.jsx"></script>
+  <script type="text/babel" data-presets="react" src="analytical-screens.jsx"></script>
+  <script type="text/babel" data-presets="react" src="print.jsx"></script>
+</body>
+</html>

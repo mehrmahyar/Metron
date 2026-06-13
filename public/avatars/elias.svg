@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Elias avatar">
+  <rect width="120" height="120" rx="28" fill="#f7f4ee"/>
+  <circle cx="60" cy="46" r="25" fill="#8fb89c"/>
+  <path d="M23 106c7-27 21-41 37-41s30 14 37 41" fill="#d87563"/>
+  <circle cx="51" cy="46" r="3" fill="#101316"/>
+  <circle cx="69" cy="46" r="3" fill="#101316"/>
+  <path d="M51 58c6 4 12 4 18 0" fill="none" stroke="#101316" stroke-width="4" stroke-linecap="round"/>
+  <path d="M37 35c6-18 22-26 38-16 8 5 12 14 10 25-13-9-29-11-48-9z" fill="#101316"/>
+</svg>

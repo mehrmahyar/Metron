@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Leo avatar">
+  <rect width="120" height="120" rx="28" fill="#f7f4ee"/>
+  <circle cx="60" cy="46" r="25" fill="#d87563"/>
+  <path d="M23 106c7-27 21-41 37-41s30 14 37 41" fill="#313945"/>
+  <circle cx="51" cy="45" r="3" fill="#101316"/>
+  <circle cx="69" cy="45" r="3" fill="#101316"/>
+  <path d="M51 58c6 4 12 4 18 0" fill="none" stroke="#101316" stroke-width="4" stroke-linecap="round"/>
+  <path d="M35 39c3-18 18-29 36-22 8 3 13 9 15 18-14-5-31-4-51 4z" fill="#171b20"/>
+</svg>
