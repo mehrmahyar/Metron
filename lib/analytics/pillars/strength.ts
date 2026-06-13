@@ -60,7 +60,7 @@ export function compute(ctx: PillarContext): PillarTile[] {
   tiles.load = {
     key: "load",
     label: label("load", "Load"),
-    value: a.enoughData ? `ACWR ${a.acwr.toFixed(2)}` : "—",
+    value: a.acwr != null ? `ACWR ${a.acwr.toFixed(2)}` : "—",
     sub: a.reason,
     tone: a.tone
   };

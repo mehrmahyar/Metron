@@ -175,3 +175,109 @@ export type Message = {
   text: string;
   time: string;
 };
+
+// ───────────────────────────────────────────────────────────────────
+// Program tree — the structured contents of a Program. These mirror the
+// Prisma models (Program → ProgramWeek → ProgramBlock → ProgramExercise)
+// but are the wire/loader shape the program builder + workout logger read.
+// dayIndex convention is 0=Mon … 6=Sun throughout.
+// ───────────────────────────────────────────────────────────────────
+
+export type ProgramExerciseNode = {
+  id: string;
+  exerciseLibId: string | null;
+  name: string;
+  sets: number;
+  reps: number;
+  loadKg: number | null;
+  rpe: number | null;
+  restSec: number | null;
+  notes: string | null;
+  order: number;
+};
+
+export type ProgramBlockNode = {
+  id: string;
+  dayIndex: number; // 0=Mon … 6=Sun
+  name: string;
+  order: number;
+  exercises: ProgramExerciseNode[];
+};
+
+export type ProgramWeekNode = {
+  id: string;
+  weekIndex: number; // 1-based week number
+  name: string;
+  blocks: ProgramBlockNode[];
+};
+
+// Full program detail: the Program metadata plus its ordered week tree.
+// Returned by lib/data.ts:getProgramDetail. `weeks` here is the structured
+// array; the scalar week count lives on `weekCount` to avoid clashing with
+// the flat Program.weeks field.
+export type ProgramDetail = {
+  id: string;
+  coachId: string;
+  name: string;
+  disciplineId: string | null;
+  weekCount: number; // Program.weeks scalar
+  goal: ProgramGoal;
+  level: ProgramLevel;
+  sessionsPerWeek: number;
+  summary: string;
+  draft: boolean;
+  builtIn: boolean;
+  isTemplate: boolean;
+  archived: boolean;
+  weeks: ProgramWeekNode[];
+};
+
+// ───────────────────────────────────────────────────────────────────
+// Today's session — what the client workout logger renders. Resolves the
+// active assignment → the right week → today's block (or the next upcoming
+// training day if today is a rest day). Each prescribed exercise carries a
+// "ghost" of the client's most recent matching WorkoutLog.
+// ───────────────────────────────────────────────────────────────────
+
+export type LastPerformanceGhost = {
+  sets: number;
+  reps: number;
+  loadKg: number;
+  rpe: number | null;
+  completedAt: string; // ISO timestamp
+};
+
+export type TodaysSessionExercise = {
+  // ProgramExercise.id of the prescription (stable key for the logger).
+  id: string;
+  exerciseLibId: string | null;
+  name: string;
+  sets: number;
+  reps: number;
+  loadKg: number | null;
+  rpe: number | null;
+  restSec: number | null;
+  notes: string | null;
+  order: number;
+  // Most recent matching WorkoutLog for this client + exerciseName, or null.
+  lastPerformance: LastPerformanceGhost | null;
+};
+
+export type TodaysSession = {
+  clientId: string;
+  assignmentId: string;
+  programId: string;
+  programName: string;
+  disciplineId: string | null;
+  currentWeek: number; // 1-based; the assignment's currentWeek
+  weekIndex: number; // ProgramWeek.weekIndex the block was drawn from
+  weekName: string;
+  blockId: string;
+  blockName: string;
+  dayIndex: number; // 0=Mon … 6=Sun of the resolved block
+  // true → the resolved block is today's; false → today is a rest day and
+  // this is the next training day this week, surfaced as "upcoming".
+  isToday: boolean;
+  todayDayIndex: number; // 0=Mon … 6=Sun for "now" (mapped from JS getDay)
+  exercises: TodaysSessionExercise[];
+};

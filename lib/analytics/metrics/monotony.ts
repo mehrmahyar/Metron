@@ -1,10 +1,20 @@
 // Foster's training monotony + strain. Computed over the last 7 days of daily
 // load. Strain = monotony × weekly load.
+//
+// Descriptive only — monotony flags how evenly load is spread across the week
+// (low day-to-day variation = high monotony), not injury risk. Foster (1998)
+// uses ~2.0 as the reference point above which strain accumulates. Single
+// source of truth for the thresholds so the code can never drift from canon:
+//   warn  when monotony > MONOTONY_WARN  (2.0)
+//   risk  when monotony > MONOTONY_RISK  (2.5)
 
 import type { WorkoutLogLite, Tone } from "../types";
 import { sessionLoad } from "./acwr";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const MONOTONY_WARN = 2.0;
+export const MONOTONY_RISK = 2.5;
 
 export interface MonotonyResult {
   monotony: number;
@@ -47,10 +57,10 @@ export function monotony(
   const strain = monot * weeklyLoad;
   let tone: Tone = "good";
   let reason = "Daily load distribution healthy";
-  if (monot >= 2) {
+  if (monot > MONOTONY_RISK) {
     tone = "risk";
-    reason = "Daily load too flat — high monotony";
-  } else if (monot >= 1.5) {
+    reason = "Daily load very flat — high monotony";
+  } else if (monot > MONOTONY_WARN) {
     tone = "warn";
     reason = "Monotony rising — vary intensity day to day";
   }

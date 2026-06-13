@@ -11,8 +11,13 @@ import type {
   Message,
   Priority,
   Program,
+  ProgramDetail,
+  ProgramGoal,
+  ProgramLevel,
   Service,
-  Thread
+  Thread,
+  TodaysSession,
+  TodaysSessionExercise
 } from "./types";
 
 const csvNums = (s?: string | null): number[] =>
@@ -300,4 +305,192 @@ export async function getThreadMessages(threadId: string): Promise<Message[]> {
     text: m.text,
     time: m.time
   }));
+}
+
+// ───────────────────────────────────────────────────────────────────
+// Program tree + today's session
+// dayIndex convention is 0=Mon … 6=Sun everywhere below.
+// ───────────────────────────────────────────────────────────────────
+
+// Map JS Date.getDay() (0=Sun … 6=Sat) to the schema's 0=Mon … 6=Sun.
+function jsDayToSchemaDay(jsDay: number): number {
+  return (jsDay + 6) % 7;
+}
+
+// Load a program with its full ordered tree:
+//   weeks[] (by weekIndex) → blocks[] (by dayIndex, then order)
+//     → exercises[] (by order).
+// Returns null if not found. Pass `coachId` to scope to an owner (returns
+// null if the program belongs to a different coach); ownership is otherwise
+// the caller's responsibility.
+export async function getProgramDetail(
+  programId: string,
+  coachId?: string
+): Promise<ProgramDetail | null> {
+  const program = await db.program.findUnique({
+    where: { id: programId },
+    include: {
+      programWeeks: {
+        orderBy: { weekIndex: "asc" },
+        include: {
+          blocks: {
+            orderBy: [{ dayIndex: "asc" }, { order: "asc" }],
+            include: { exercises: { orderBy: { order: "asc" } } }
+          }
+        }
+      }
+    }
+  });
+  if (!program) return null;
+  if (coachId && program.coachId !== coachId) return null;
+
+  return {
+    id: program.id,
+    coachId: program.coachId,
+    name: program.name,
+    disciplineId: program.disciplineId ?? null,
+    weekCount: program.weeks,
+    goal: program.goal as ProgramGoal,
+    level: program.level as ProgramLevel,
+    sessionsPerWeek: program.sessionsPerWeek,
+    summary: program.summary,
+    draft: program.draft,
+    builtIn: program.builtIn,
+    isTemplate: program.isTemplate,
+    archived: program.archived,
+    weeks: program.programWeeks.map((w) => ({
+      id: w.id,
+      weekIndex: w.weekIndex,
+      name: w.name,
+      blocks: w.blocks.map((b) => ({
+        id: b.id,
+        dayIndex: b.dayIndex,
+        name: b.name,
+        order: b.order,
+        exercises: b.exercises.map((e) => ({
+          id: e.id,
+          exerciseLibId: e.exerciseLibId ?? null,
+          name: e.name,
+          sets: e.sets,
+          reps: e.reps,
+          loadKg: e.loadKg ?? null,
+          rpe: e.rpe ?? null,
+          restSec: e.restSec ?? null,
+          notes: e.notes ?? null,
+          order: e.order
+        }))
+      }))
+    }))
+  };
+}
+
+// Resolve the client's ACTIVE assignment → its program → the week matching
+// the assignment's `currentWeek` → today's block(s). If today is a rest day,
+// fall forward to the next training day THIS WEEK (flagged isToday=false) so
+// the logger always has something to render. Each prescribed exercise gets a
+// last-performance ghost: the most recent matching WorkoutLog for the client.
+// Returns null only when there is no active assignment.
+export async function getTodaysSession(clientId: string): Promise<TodaysSession | null> {
+  const assignment = await db.clientProgramAssignment.findFirst({
+    where: { clientId, status: "ACTIVE" },
+    orderBy: { startedAt: "desc" },
+    include: { program: true }
+  });
+  if (!assignment) return null;
+
+  const todaySchemaDay = jsDayToSchemaDay(new Date().getDay());
+
+  // Resolve the right week. `currentWeek` is 1-based. Prefer an exact
+  // weekIndex match; if the program doesn't have that week (e.g. currentWeek
+  // overran a short program), clamp to the highest available week so the
+  // logger still resolves. Returns null if the program has no weeks at all.
+  const weeks = await db.programWeek.findMany({
+    where: { programId: assignment.programId },
+    orderBy: { weekIndex: "asc" },
+    include: {
+      blocks: {
+        orderBy: [{ dayIndex: "asc" }, { order: "asc" }],
+        include: { exercises: { orderBy: { order: "asc" } } }
+      }
+    }
+  });
+  if (weeks.length === 0) return null;
+
+  const week =
+    weeks.find((w) => w.weekIndex === assignment.currentWeek) ?? weeks[weeks.length - 1];
+
+  // Group this week's blocks by day. A day may hold multiple blocks; the
+  // logger consumes one block at a time, so today resolves to the first
+  // block (lowest `order`) on the target day. Blocks are already sorted by
+  // dayIndex then order.
+  const todaysBlocks = week.blocks.filter((b) => b.dayIndex === todaySchemaDay);
+
+  let block: (typeof week.blocks)[number] | null = todaysBlocks[0] ?? null;
+  let isToday = block != null;
+
+  if (!block) {
+    // Rest day → next training day later this week (strictly after today).
+    block = week.blocks.find((b) => b.dayIndex > todaySchemaDay) ?? null;
+    // Nothing left this week → wrap to the earliest block in the week so the
+    // logger is never empty when the program has any content.
+    if (!block) block = week.blocks[0] ?? null;
+    isToday = false;
+  }
+  if (!block) return null; // week exists but has no blocks
+
+  // Attach last-performance ghosts. Batch-fetch the most recent matching log
+  // per exercise name for this client in one query, then map.
+  const names = Array.from(new Set(block.exercises.map((e) => e.name)));
+  const recentLogs = names.length
+    ? await db.workoutLog.findMany({
+        where: { clientId, exerciseName: { in: names } },
+        orderBy: { completedAt: "desc" }
+      })
+    : [];
+  const ghostByName = new Map<string, (typeof recentLogs)[number]>();
+  for (const log of recentLogs) {
+    if (!ghostByName.has(log.exerciseName)) ghostByName.set(log.exerciseName, log);
+  }
+
+  const exercises: TodaysSessionExercise[] = block.exercises.map((e) => {
+    const ghost = ghostByName.get(e.name);
+    return {
+      id: e.id,
+      exerciseLibId: e.exerciseLibId ?? null,
+      name: e.name,
+      sets: e.sets,
+      reps: e.reps,
+      loadKg: e.loadKg ?? null,
+      rpe: e.rpe ?? null,
+      restSec: e.restSec ?? null,
+      notes: e.notes ?? null,
+      order: e.order,
+      lastPerformance: ghost
+        ? {
+            sets: ghost.sets,
+            reps: ghost.reps,
+            loadKg: ghost.loadKg,
+            rpe: ghost.rpe ?? null,
+            completedAt: ghost.completedAt.toISOString()
+          }
+        : null
+    };
+  });
+
+  return {
+    clientId,
+    assignmentId: assignment.id,
+    programId: assignment.programId,
+    programName: assignment.program.name,
+    disciplineId: assignment.program.disciplineId ?? null,
+    currentWeek: assignment.currentWeek,
+    weekIndex: week.weekIndex,
+    weekName: week.name,
+    blockId: block.id,
+    blockName: block.name,
+    dayIndex: block.dayIndex,
+    isToday,
+    todayDayIndex: todaySchemaDay,
+    exercises
+  };
 }

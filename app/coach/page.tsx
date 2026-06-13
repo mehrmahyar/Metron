@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PriorityItem } from "@/components/priority-item";
+import { PriorityQueue } from "@/components/priority-queue";
 import { StatCard, RailCard, DistBar } from "@/components/coach-home-bits";
 import { MetronScore, LiveDot } from "@/components/signature";
 import { getDisciplines } from "@/lib/data";
@@ -26,7 +26,11 @@ export default async function CoachHome() {
   const todayIdx = (new Date().getDay() + 6) % 7; // 0 = Mon
 
   const coachId = session?.coachId;
-  const [clientsRaw, scores, disciplines, dashboard, eventsRaw] = await Promise.all([
+  // This page is force-dynamic: it recomputes the queue on every request, so
+  // render time IS the moment the analytics context was built. We surface that
+  // real timestamp instead of a fabricated "synced just now" liveness string.
+  const computedAt = new Date();
+  const [clientsRaw, scores, disciplines, dashboard, eventsRaw, threadsRaw] = await Promise.all([
     db.client.findMany({
       where: coachId ? { coachId } : undefined,
       include: { pillars: true }
@@ -40,8 +44,20 @@ export default async function CoachHome() {
           orderBy: { start: "asc" },
           take: 4
         })
-      : Promise.resolve([])
+      : Promise.resolve([]),
+    coachId
+      ? db.thread.findMany({
+          where: { client: { coachId } },
+          select: { id: true, clientId: true }
+        })
+      : Promise.resolve([] as { id: string; clientId: string }[])
   ]);
+  // One thread per client (the seed has a single coach↔client thread). If a
+  // client has several, the first wins — the quick-reply just needs a target.
+  const threadByClient = new Map<string, string>();
+  for (const t of threadsRaw) {
+    if (!threadByClient.has(t.clientId)) threadByClient.set(t.clientId, t.id);
+  }
   const clients = clientsRaw.map((c) => ({
     id: c.id,
     disciplineId: c.disciplineId,
@@ -80,14 +96,31 @@ export default async function CoachHome() {
   }));
   // Computed priority queue — worst-first, attention-worthy clients only.
   const priorities = toPriorityQueue(scores);
+  const clientByIdMap = new Map(clients.map((c) => [c.id, c]));
+  const disciplineByIdMap = Object.fromEntries(disciplines.map((d) => [d.id, d]));
+  // Shape the queue for the interactive client component: each item carries its
+  // computed score, the client, the discipline (for labels), and its thread id
+  // (when one exists) for the quick-reply target.
+  const queueItems = priorities
+    .map((p) => {
+      const client = clientByIdMap.get(p.clientId);
+      if (!client) return null;
+      return {
+        priority: p,
+        client,
+        discipline: disciplineByIdMap[client.disciplineId ?? "strength"] ?? null,
+        threadId: threadByClient.get(p.clientId)
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
   // Severity counts come from the computed scores, so the stat strip, the
   // distribution bar, and the queue always agree.
   const flagged = scores.filter((s) => s.severity === "warn" || s.severity === "risk").length;
   const reviewsDue = scores.filter((s) => s.components.review >= 3).length;
   const checkedIn = Math.max(0, clients.length - reviewsDue);
   const prs = dashboard?.recentPRs?.length ?? 0;
-  const clientById = (id: string) => clients.find((c) => c.id === id);
-  const disciplineById = Object.fromEntries(disciplines.map((d) => [d.id, d]));
+  const clientById = (id: string) => clientByIdMap.get(id);
+  const disciplineById = disciplineByIdMap;
 
   const dist = [
     {
@@ -225,19 +258,7 @@ export default async function CoachHome() {
                 </div>
                 <span className="section-head-action">Filter</span>
               </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                {priorities.map((p) => {
-                  const client = clientById(p.clientId);
-                  if (!client) return null;
-                  const discipline = disciplineById[client.disciplineId ?? "strength"];
-                  return <PriorityItem key={p.clientId} priority={p} client={client} discipline={discipline} />;
-                })}
-                {priorities.length === 0 && (
-                  <div className="card" style={{ padding: 20, fontSize: 13, color: "var(--fg-tertiary)", textAlign: "center" }}>
-                    Nothing in the queue — every client is on track.
-                  </div>
-                )}
-              </div>
+              <PriorityQueue items={queueItems} />
             </div>
 
             {/* right rail */}

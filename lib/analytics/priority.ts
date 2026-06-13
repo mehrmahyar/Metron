@@ -44,9 +44,9 @@ export interface PriorityScore {
 
 // ── individual components, each normalised 0..10 ──
 
-function loadComponent(ctx: PillarContext): { v: number; acwr: number; enough: boolean } {
+function loadComponent(ctx: PillarContext): { v: number; acwr: number | null; enough: boolean } {
   const a = acwr(ctx.workoutLogs, ctx.now);
-  if (!a.enoughData) return { v: 0, acwr: a.acwr, enough: false };
+  if (!a.enoughData || a.acwr == null) return { v: 0, acwr: a.acwr, enough: false };
   const r = a.acwr;
   let v = 0;
   if (r > 1.5) v = Math.min(10, 7 + (r - 1.5) * 6);
@@ -160,12 +160,15 @@ export async function scoreClient(clientId: string): Promise<PriorityScore> {
 
   switch (dominant) {
     case "load": {
-      flag = load.acwr > 1.3 ? "Load spike" : "Load drop";
-      headline = `${flag} — ACWR ${load.acwr.toFixed(2)}`;
-      detail =
-        load.acwr > 1.3
-          ? `Acute load is ${load.acwr.toFixed(2)}× the 28-day average — above the 1.3 safe band. Consider easing this week's volume.`
-          : `Acute load is ${load.acwr.toFixed(2)}× the 28-day average — well below baseline. Check for missed sessions or a planned deload.`;
+      if (load.acwr != null) {
+        const r = load.acwr;
+        flag = r > 1.3 ? "Load spike" : "Load drop";
+        headline = `${flag} — ACWR ${r.toFixed(2)}`;
+        detail =
+          r > 1.3
+            ? `Acute load is ${r.toFixed(2)}× the preceding 3-week average — above the 1.3 band. Consider easing this week's volume.`
+            : `Acute load is ${r.toFixed(2)}× the preceding 3-week average — well below baseline. Check for missed sessions or a planned deload.`;
+      }
       break;
     }
     case "recover": {

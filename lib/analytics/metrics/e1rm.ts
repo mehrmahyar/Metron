@@ -18,21 +18,45 @@ export function e1rm(loadKg: number, reps: number): number {
   return epley(loadKg, reps);
 }
 
-// Returns the heaviest single-set e1RM per exercise name. Names are matched
+// Canon set-selection rule (08_SIX_PILLARS_ANALYTICS.md): the e1RM for an
+// exercise comes from the heaviest qualifying set with RPE ≤ 9 (grinders at
+// RPE 10 over-estimate true capacity). If no set has RPE ≤ 9 — or RPE is not
+// recorded at all — fall back unconditionally to the heaviest set so a number
+// is still produced. We rank candidate sets by e1RM, not raw load, so a
+// higher-rep set that implies a bigger max wins.
+const RPE_CAP = 9;
+
+// Returns the best single-set e1RM per exercise name, honouring the RPE ≤ 9
+// rule with an unconditional heaviest-set fallback. Names are matched
 // case-insensitively.
 export function bestE1rmByExercise(
   logs: ReadonlyArray<WorkoutLogLite>
 ): Map<string, { e1rm: number; loadKg: number; reps: number; at: Date }> {
-  const out = new Map<string, { e1rm: number; loadKg: number; reps: number; at: Date }>();
+  type Candidate = { e1rm: number; loadKg: number; reps: number; at: Date };
+  const qualifying = new Map<string, Candidate>(); // RPE ≤ 9 (or RPE absent)
+  const fallback = new Map<string, Candidate>(); // any set, used only if no qualifier
   for (const log of logs) {
     if (log.loadKg <= 0 || log.reps <= 0) continue;
     const est = e1rm(log.loadKg, log.reps);
     if (est <= 0) continue;
     const key = log.exerciseName.trim().toLowerCase();
-    const prev = out.get(key);
-    if (!prev || est > prev.e1rm) {
-      out.set(key, { e1rm: est, loadKg: log.loadKg, reps: log.reps, at: log.completedAt });
+    const candidate: Candidate = {
+      e1rm: est,
+      loadKg: log.loadKg,
+      reps: log.reps,
+      at: log.completedAt
+    };
+    const prevFallback = fallback.get(key);
+    if (!prevFallback || est > prevFallback.e1rm) fallback.set(key, candidate);
+    // A set qualifies when RPE is absent (null) or recorded at ≤ 9.
+    if (log.rpe == null || log.rpe <= RPE_CAP) {
+      const prevQ = qualifying.get(key);
+      if (!prevQ || est > prevQ.e1rm) qualifying.set(key, candidate);
     }
+  }
+  const out = new Map<string, Candidate>();
+  for (const [key, fb] of fallback) {
+    out.set(key, qualifying.get(key) ?? fb);
   }
   return out;
 }

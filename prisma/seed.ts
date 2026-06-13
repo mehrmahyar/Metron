@@ -312,6 +312,186 @@ async function seedClientHistory(clientId: string, disciplineId: string, c: any)
   if (checkins.length) await prisma.checkin.createMany({ data: checkins });
 }
 
+// ─────────────────────────────────────────────────────────────────────────
+// Structured program seed — ONE genuine program with a full tree
+// (Program → ProgramWeek → ProgramBlock → ProgramExercise) plus an ACTIVE
+// assignment to the demo client, so the program builder + workout logger have
+// real content to render. Deterministic ids + find-or-create → idempotent on
+// re-run. dayIndex convention is 0=Mon … 6=Sun.
+// ─────────────────────────────────────────────────────────────────────────
+const FOUNDATION_PROGRAM_ID = "foundation-strength";
+const FOUNDATION_ASSIGNMENT_ID = "assign-sarah-foundation";
+const FOUNDATION_WEEKS = 4;
+const FOUNDATION_CURRENT_WEEK = 2; // resolves "today" to a real (or upcoming) block
+
+// Per training-day block template. loadKg is a sensible starting weight that
+// the per-week ramp nudges up; the workout logger overlays the client's own
+// last-performance ghost on top of these prescriptions.
+type SeedExercise = {
+  name: string;
+  exerciseLibId?: string;
+  sets: number;
+  reps: number;
+  loadKg?: number;
+  rpe?: number;
+  restSec?: number;
+  notes?: string;
+};
+type SeedBlock = { dayIndex: number; name: string; exercises: SeedExercise[] };
+
+const FOUNDATION_DAY_BLOCKS: SeedBlock[] = [
+  {
+    dayIndex: 0, // Monday — Lower (squat focus)
+    name: "Lower A — Squat focus",
+    exercises: [
+      { name: "Back Squat", exerciseLibId: "back-squat", sets: 4, reps: 5, loadKg: 90, rpe: 8, restSec: 180 },
+      { name: "Romanian Deadlift", exerciseLibId: "rdl", sets: 3, reps: 8, loadKg: 80, rpe: 7, restSec: 120 },
+      { name: "Walking Lunge", exerciseLibId: "walking-lunge", sets: 3, reps: 10, loadKg: 20, rpe: 7, restSec: 90 },
+      { name: "Hanging Leg Raise", exerciseLibId: "hanging-lr", sets: 3, reps: 12, rpe: 7, restSec: 60 }
+    ]
+  },
+  {
+    dayIndex: 2, // Wednesday — Upper (press focus)
+    name: "Upper A — Press focus",
+    exercises: [
+      { name: "Bench Press", exerciseLibId: "bench-press", sets: 4, reps: 5, loadKg: 60, rpe: 8, restSec: 180 },
+      { name: "Overhead Press", exerciseLibId: "ohp", sets: 3, reps: 8, loadKg: 35, rpe: 7, restSec: 120 },
+      { name: "Barbell Row", exerciseLibId: "barbell-row", sets: 3, reps: 8, loadKg: 50, rpe: 7, restSec: 120 },
+      { name: "Pull-up", exerciseLibId: "pull-up", sets: 3, reps: 8, rpe: 8, restSec: 90, notes: "Add band assist if needed." }
+    ]
+  },
+  {
+    dayIndex: 4, // Friday — Full body (deadlift focus)
+    name: "Full Body B — Deadlift focus",
+    exercises: [
+      { name: "Deadlift", exerciseLibId: "conv-dl", sets: 4, reps: 4, loadKg: 110, rpe: 8, restSec: 210 },
+      { name: "Front Squat", exerciseLibId: "front-squat", sets: 3, reps: 6, loadKg: 60, rpe: 7, restSec: 150 },
+      { name: "Bench Press", exerciseLibId: "bench-press", sets: 3, reps: 8, loadKg: 55, rpe: 7, restSec: 120 },
+      { name: "Calf Raise", exerciseLibId: "calf-raise", sets: 4, reps: 12, loadKg: 40, rpe: 7, restSec: 60 }
+    ]
+  }
+];
+
+const WEEK_NAMES = ["Week 1 — Base", "Week 2 — Build", "Week 3 — Peak", "Week 4 — Deload"];
+// Per-week load multiplier (deload backs off in week 4).
+const WEEK_LOAD_MULT = [1.0, 1.05, 1.1, 0.85];
+
+async function seedFoundationProgram() {
+  const coach = await prisma.coach.findUnique({ where: { email: "alex@metron.app" } });
+  const client = await prisma.client.findUnique({ where: { id: "sarah-jones" } });
+  if (!coach || !client) return; // demo coach/client not present → nothing to anchor to
+
+  // Find-or-create the program shell (deterministic id → idempotent).
+  await prisma.program.upsert({
+    where: { id: FOUNDATION_PROGRAM_ID },
+    update: {
+      coachId: coach.id,
+      name: "Foundation Strength",
+      disciplineId: "strength",
+      weeks: FOUNDATION_WEEKS,
+      goal: "strength",
+      level: "beginner",
+      sessionsPerWeek: 3,
+      summary: "4-week full-body strength base — squat, bench, deadlift focus across three sessions a week.",
+      builtIn: false,
+      draft: false,
+      assigned: 1,
+      sessions: FOUNDATION_WEEKS * FOUNDATION_DAY_BLOCKS.length,
+      last: "Seeded program"
+    },
+    create: {
+      id: FOUNDATION_PROGRAM_ID,
+      coachId: coach.id,
+      name: "Foundation Strength",
+      disciplineId: "strength",
+      weeks: FOUNDATION_WEEKS,
+      goal: "strength",
+      level: "beginner",
+      sessionsPerWeek: 3,
+      summary: "4-week full-body strength base — squat, bench, deadlift focus across three sessions a week.",
+      builtIn: false,
+      draft: false,
+      assigned: 1,
+      sessions: FOUNDATION_WEEKS * FOUNDATION_DAY_BLOCKS.length,
+      last: "Seeded program",
+      volCsv: csv([6, 7, 8, 5])
+    }
+  });
+
+  // Rebuild the tree deterministically: clear existing weeks (cascade clears
+  // blocks + exercises), then recreate. Nothing outside the subtree references
+  // these ids, so this is safe and keeps the seed re-runnable.
+  await prisma.programWeek.deleteMany({ where: { programId: FOUNDATION_PROGRAM_ID } });
+  for (let w = 0; w < FOUNDATION_WEEKS; w++) {
+    const weekIndex = w + 1;
+    const mult = WEEK_LOAD_MULT[w] ?? 1;
+    await prisma.programWeek.create({
+      data: {
+        programId: FOUNDATION_PROGRAM_ID,
+        weekIndex,
+        name: WEEK_NAMES[w] ?? `Week ${weekIndex}`,
+        blocks: {
+          create: FOUNDATION_DAY_BLOCKS.map((block, bi) => ({
+            dayIndex: block.dayIndex,
+            name: block.name,
+            order: bi,
+            exercises: {
+              create: block.exercises.map((ex, ei) => ({
+                name: ex.name,
+                exerciseLibId: ex.exerciseLibId ?? null,
+                sets: ex.sets,
+                reps: ex.reps,
+                loadKg: ex.loadKg != null ? Math.round(ex.loadKg * mult) : null,
+                rpe: ex.rpe ?? null,
+                restSec: ex.restSec ?? null,
+                notes: ex.notes ?? null,
+                order: ei
+              }))
+            }
+          }))
+        }
+      }
+    });
+  }
+
+  // ACTIVE assignment to Sarah (deterministic id → idempotent). Use a fresh
+  // startedAt so this is the most-recent ACTIVE assignment the loader picks.
+  await prisma.clientProgramAssignment.upsert({
+    where: { id: FOUNDATION_ASSIGNMENT_ID },
+    update: {
+      clientId: "sarah-jones",
+      programId: FOUNDATION_PROGRAM_ID,
+      status: "ACTIVE",
+      currentWeek: FOUNDATION_CURRENT_WEEK,
+      startedAt: new Date()
+    },
+    create: {
+      id: FOUNDATION_ASSIGNMENT_ID,
+      clientId: "sarah-jones",
+      programId: FOUNDATION_PROGRAM_ID,
+      status: "ACTIVE",
+      currentWeek: FOUNDATION_CURRENT_WEEK,
+      startedAt: new Date()
+    }
+  });
+
+  // Mirror onto the Client row so the existing home/profile UI stays consistent
+  // with the active structured program.
+  await prisma.client.update({
+    where: { id: "sarah-jones" },
+    data: {
+      programName: "Foundation Strength",
+      programWeek: FOUNDATION_CURRENT_WEEK,
+      programWeeks: FOUNDATION_WEEKS
+    }
+  });
+
+  console.log(
+    `Foundation Strength seeded: program=${FOUNDATION_PROGRAM_ID}, ` +
+      `assignment=${FOUNDATION_ASSIGNMENT_ID} (sarah-jones, week ${FOUNDATION_CURRENT_WEEK})`
+  );
+}
+
 async function seedDemoCoach() {
   const email = coachInfo.email.toLowerCase();
   const existingUser = await prisma.user.findUnique({ where: { email } });
@@ -464,16 +644,10 @@ async function seedDemoCoach() {
     });
   }
 
-  // Active program assignment for Sarah — programs now exist, so this is safe.
-  // Gives the program builder + adherence pillar live state to read.
-  await prisma.clientProgramAssignment.create({
-    data: {
-      clientId: "sarah-jones",
-      programId: "hypertrophy-block",
-      currentWeek: 4,
-      status: "ACTIVE"
-    }
-  });
+  // Sarah's ACTIVE assignment + its mirrored Client fields are owned by
+  // seedFoundationProgram() (called from main after this), which assigns the
+  // genuine structured "Foundation Strength" program. Keeping a single ACTIVE
+  // assignment avoids ambiguity for getTodaysSession().
 
   for (const e of exercises) {
     await prisma.exerciseLib.create({
@@ -560,6 +734,8 @@ async function main() {
   const seedDemo = process.env.SEED_DEMO !== "0";
   if (seedDemo) {
     await seedDemoCoach();
+    // Idempotent — safe to run on a fresh or already-seeded DB.
+    await seedFoundationProgram();
   } else {
     console.log("Skipping demo seed (SEED_DEMO=0)");
   }

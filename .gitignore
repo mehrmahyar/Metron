@@ -11,3 +11,4 @@ tsconfig.tsbuildinfo
 # Local SQLite database — friend re-seeds via `npm run db:push && npm run db:seed`
 prisma/*.db
 prisma/*.db-journal
+prisma/prisma/

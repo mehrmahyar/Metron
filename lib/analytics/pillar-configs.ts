@@ -19,7 +19,7 @@ import type {
 import { sessionLoad, sumLoadWithinDays, acwr } from "./metrics/acwr";
 import { bestE1rmByExercise, e1rm } from "./metrics/e1rm";
 import { pei } from "./metrics/pei";
-import { wellbeing } from "./metrics/wellbeing";
+import { wellbeing, readinessMean5 } from "./metrics/wellbeing";
 import { adherence } from "./metrics/adherence";
 import { bodyTrend } from "./metrics/bodycomp";
 import { consistency } from "./metrics/consistency";
@@ -188,8 +188,8 @@ function loadTrendWeekly(
     const r = acwr(subset, end);
     out.push({
       date: toIso(w),
-      value: r.enoughData ? Math.round(r.acwr * 100) / 100 : 0,
-      context: r.enoughData ? r.reason : "Not enough data"
+      value: r.acwr != null ? Math.round(r.acwr * 100) / 100 : 0,
+      context: r.acwr != null ? r.reason : "Not enough data"
     });
   }
   return out;
@@ -253,9 +253,8 @@ function wellbeingTrendWeekly(
     if (inWeek.length === 0) return { date: toIso(w), value: 0 };
     let v: number;
     if (field === "score") {
-      v =
-        inWeek.reduce((a, c) => a + (c.sleep + c.energy + (6 - c.stress) + c.mood) / 4, 0) /
-        inWeek.length;
+      // Same 4-item readiness mean as wellbeing() — soreness excluded.
+      v = inWeek.reduce((a, c) => a + readinessMean5(c), 0) / inWeek.length;
     } else {
       v = inWeek.reduce((a, c) => a + c[field], 0) / inWeek.length;
     }
@@ -386,7 +385,9 @@ function priorVsCurrent<T>(
 
 function deriveLoad(ctx: PillarContext): PillarDrilldownPayload {
   const a = acwr(ctx.workoutLogs, ctx.now);
-  if (!a.enoughData) return emptyPayload("load", "Load (ACWR)", "Is volume safe to ramp?", ctx);
+  if (!a.enoughData || a.acwr == null)
+    return emptyPayload("load", "Load (ACWR)", "Is volume safe to ramp?", ctx);
+  const acwrValue = a.acwr; // narrowed to number
   const trend = loadTrendWeekly(ctx.workoutLogs, ctx.now);
   const annotations = [
     ...deloadAnnotations(ctx.workoutLogs, ctx.now),
@@ -422,17 +423,17 @@ function deriveLoad(ctx: PillarContext): PillarDrilldownPayload {
     if (v > peakDay) peakDay = v;
   });
   const tone = a.tone;
-  const metrics = { acwr: a.acwr, weeklySets, acute, wellbeing: wellbeing(ctx.checkins, ctx.now).score };
+  const metrics = { acwr: acwrValue, weeklySets, acute, wellbeing: wellbeing(ctx.checkins, ctx.now).score };
   return {
     pillarKey: "load",
     pillarLabel: "Load (ACWR)",
     question: "Is volume safe to ramp?",
-    headlineValue: a.acwr.toFixed(2),
+    headlineValue: acwrValue.toFixed(2),
     headlineTone: tone,
     unit: "ACWR",
     trendData: trend,
     bands: [
-      { lo: 0.8, hi: 1.3, tone: "good", label: "Safe band" },
+      { lo: 0.8, hi: 1.3, tone: "good", label: "Typical band" },
       { lo: 1.3, hi: 1.5, tone: "warn", label: "Caution" },
       { lo: 1.5, hi: 3, tone: "risk", label: "Risk" }
     ],
