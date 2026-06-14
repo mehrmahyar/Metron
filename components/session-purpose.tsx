@@ -1,19 +1,31 @@
 "use client";
 
-// Session purpose intro — a calm, motivating frame at the top of the logger,
-// before the work begins. It answers "why am I doing today" once, instead of
-// nagging per set.
+// Session purpose intro — a calm "what today builds" frame at the top of the
+// logger, before the work begins. It answers "why am I doing today" once, at a
+// glance, instead of nagging per set.
 //
-//   • If the coach wrote a session `focus` cue, that LEADS (their voice).
-//   • Otherwise we synthesize a short "what today builds" line from the
-//     dominant exercises via the deterministic adaptation resolver.
-//   • Either way we show up to three quiet "Today builds" chips — the distinct
-//     adaptations across the session — so the shape of the work is legible.
+//   • Eyebrow is always "What today builds" — the chips read as "builds"
+//     regardless of source.
+//   • If the coach wrote a session `focus` cue, it LEADS as one short line
+//     (their voice), verbatim.
+//   • Then a row of the top 2-4 DISTINCT benefit chips for the session — derived
+//     by resolving each exercise and mapping its note to a benefit category
+//     (deduped by category, ranked by frequency then first appearance).
+//   • If there's no focus AND no specific chips (everything resolved to the
+//     fallback), one fixed reassurance line stands in — the only place the
+//     general "it counts" sentence survives.
 //
 // Restraint, matched to the receipt: one tint panel, no badges, no hype, no
-// countdown. It motivates by explaining.
+// countdown. It motivates by explaining. The prose sentence is gone — the
+// categories are the message (six of the ten are invisible-by-nature, so an
+// injury/engine day reassures at a glance).
 
 import { resolveAdaptation, type AdaptationNote } from "@/lib/content/adaptations";
+import {
+  categoryForKey,
+  type BenefitCategory,
+} from "@/lib/content/benefit-categories";
+import { BenefitChip } from "@/components/benefit-chip";
 import type { TodaysSessionExercise } from "@/lib/types";
 
 export type SessionPurposeProps = {
@@ -40,54 +52,42 @@ function notesFor(
   );
 }
 
-// The first clause of an adaptation noun phrase — keeps a chip to one or two words.
-function chipLabel(note: AdaptationNote): string {
-  return note.adaptation.split(/\s*[&/,(]\s*/)[0].trim();
-}
-
-// Distinct, specific adaptations across the session, most-frequent first, capped
-// at three. We drop the generic fallback so chips only ever read as real intent.
-function buildChips(notes: AdaptationNote[]): string[] {
-  const counts = new Map<string, { label: string; n: number; firstSeen: number }>();
+// The session's top 2-4 DISTINCT benefit categories. Two different hypertrophy
+// notes collapse to one "Muscle size" chip — dedupe is by category, not note
+// key, which is the whole point. Ranked by frequency, then first appearance.
+// The generic fallback is suppressed (its key maps to null).
+function buildCategories(notes: AdaptationNote[]): BenefitCategory[] {
+  const counts = new Map<
+    string,
+    { category: BenefitCategory; n: number; firstSeen: number }
+  >();
   notes.forEach((note, i) => {
-    if (note.key === "general-effort") return;
-    const existing = counts.get(note.key);
+    const category = categoryForKey(note.key);
+    if (!category) return;
+    const existing = counts.get(category.id);
     if (existing) existing.n += 1;
-    else counts.set(note.key, { label: chipLabel(note), n: 1, firstSeen: i });
+    else counts.set(category.id, { category, n: 1, firstSeen: i });
   });
   return [...counts.values()]
     .sort((a, b) => b.n - a.n || a.firstSeen - b.firstSeen)
-    .slice(0, 3)
-    .map((c) => c.label);
-}
-
-// When the coach left no focus, synthesize a calm one-liner from the dominant
-// (most-frequent specific) adaptation's client cue.
-function synthesizedLine(notes: AdaptationNote[]): string | null {
-  const counts = new Map<string, { note: AdaptationNote; n: number; firstSeen: number }>();
-  notes.forEach((note, i) => {
-    if (note.key === "general-effort") return;
-    const existing = counts.get(note.key);
-    if (existing) existing.n += 1;
-    else counts.set(note.key, { note, n: 1, firstSeen: i });
-  });
-  const ranked = [...counts.values()].sort(
-    (a, b) => b.n - a.n || a.firstSeen - b.firstSeen
-  );
-  return ranked[0]?.note.clientCue ?? null;
+    .slice(0, 4)
+    .map((c) => c.category);
 }
 
 export function SessionPurpose({ focus, disciplineId, exercises }: SessionPurposeProps) {
   const coachFocus = focus?.trim() || null;
   const notes = notesFor(exercises, disciplineId);
-  const chips = buildChips(notes);
-  const synth = coachFocus ? null : synthesizedLine(notes);
+  const categories = buildCategories(notes);
+
+  // The fixed reassurance only stands in when there's no coach voice AND no
+  // specific chips to carry the message. Otherwise the chips do the work.
+  const reassurance =
+    !coachFocus && categories.length === 0
+      ? "Every honest session adds up — the work counts even when you can't see it yet."
+      : null;
 
   // Nothing earned to say → render nothing.
-  if (!coachFocus && !synth) return null;
-
-  const label = coachFocus ? "What today builds" : "Why today";
-  const line = coachFocus ?? synth!;
+  if (!coachFocus && categories.length === 0 && !reassurance) return null;
 
   return (
     <div style={{ padding: "0 16px 14px" }}>
@@ -105,35 +105,49 @@ export function SessionPurpose({ focus, disciplineId, exercises }: SessionPurpos
             fontWeight: 600,
             color: "var(--accent-ink)",
             letterSpacing: 0,
-            marginBottom: 5
+            marginBottom: coachFocus || reassurance ? 5 : 0
           }}
         >
-          {label}
-        </div>
-        <div style={{ fontSize: 14.5, color: "var(--fg-primary)", lineHeight: 1.5, fontWeight: 500 }}>
-          {line}
+          What today builds
         </div>
 
-        {chips.length > 0 && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 11 }}>
-            {chips.map((c) => (
-              <span
-                key={c}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  padding: "3px 9px",
-                  borderRadius: "var(--r-pill)",
-                  background: "var(--bg-surface)",
-                  border: "1px solid var(--border-subtle)",
-                  color: "var(--fg-secondary)",
-                  fontSize: 11,
-                  fontWeight: 500,
-                  letterSpacing: 0
-                }}
-              >
-                {c}
-              </span>
+        {coachFocus && (
+          <div
+            style={{
+              fontSize: 13.5,
+              color: "var(--fg-primary)",
+              lineHeight: 1.45,
+              fontWeight: 500
+            }}
+          >
+            {coachFocus}
+          </div>
+        )}
+
+        {reassurance && (
+          <div
+            style={{
+              fontSize: 13.5,
+              color: "var(--fg-primary)",
+              lineHeight: 1.45,
+              fontWeight: 500
+            }}
+          >
+            {reassurance}
+          </div>
+        )}
+
+        {categories.length > 0 && (
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 6,
+              marginTop: coachFocus ? 11 : 8
+            }}
+          >
+            {categories.map((c) => (
+              <BenefitChip key={c.id} category={c} size="md" />
             ))}
           </div>
         )}

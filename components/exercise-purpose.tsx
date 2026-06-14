@@ -3,18 +3,24 @@
 // "Why this" — the calm, collapsed per-exercise purpose line inside the client
 // logger card. Two voices, one slot:
 //   • If the coach wrote a `purpose` cue, that LEADS — in the coach's voice
-//     ("Why · Coach"). The athlete should feel their person is speaking.
-//   • Otherwise we surface a curated, deterministic AdaptationNote framed as
-//     GENERAL education (not "your coach says"), with its source shown quietly —
-//     the same "shows its work" restraint as the ACWR disclosure.
+//     ("Why · Coach"), with the benefit chip beside it so the category is still
+//     visible at a glance. The athlete should feel their person is speaking.
+//   • Otherwise the single primary benefit chip IS the summary — no ellipsized
+//     noun phrase.
 //
-// Collapsed = exactly one line. Tap to expand. Never hype, never shame. The
-// whole point is to name the payoff of work whose benefit is invisible in the
-// moment (a slow tempo, an easy RPE, a tendon-loading block).
+// Collapsed = one tap target. Tap to expand into a SHORT, modular detail (chip +
+// one-line meaning, the honest timescale caveat, and the source citation) — not
+// a paragraph. Never hype, never shame. The whole point is to name the payoff of
+// work whose benefit is invisible in the moment (a slow tempo, an easy RPE, a
+// tendon-loading block) — and to close it honestly with the timescale.
+//
+// Spec: docs/research/modular-purpose-ui.md §2.3.
 
 import { useId, useState } from "react";
-import { IcChevD } from "@/lib/icons";
-import { resolveAdaptation, type AdaptationNote } from "@/lib/content/adaptations";
+import { IcChevD, IcClock } from "@/lib/icons";
+import { resolveAdaptation } from "@/lib/content/adaptations";
+import { categoryForKey } from "@/lib/content/benefit-categories";
+import { BenefitChip } from "@/components/benefit-chip";
 
 export type ExercisePurposeProps = {
   // Coach-written cue (ProgramExercise.purpose). When present, it leads.
@@ -28,13 +34,17 @@ export type ExercisePurposeProps = {
   loadMode: string | null;
 };
 
-// Coarse, calm one-word headline for the collapsed line, derived from the
-// resolved adaptation. We lead the collapsed line with the curated `adaptation`
-// noun phrase (e.g. "Tendon stiffness & CSA") trimmed to its first clause so it
-// stays a single line on a phone.
-function shortAdaptation(note: AdaptationNote): string {
-  // Take the part before the first " & " / " / " / "," — keeps it glanceable.
-  return note.adaptation.split(/\s*[&/,]\s*/)[0].trim();
+// First sentence/clause of an honest one-liner, trimmed so the detail stays
+// modular (the caveats are already written as "adapts over months — that's
+// normal"). Splits on the first sentence end or em-dash, keeps the trailing
+// period when it's a full sentence. Conservative: returns the whole string when
+// there's nothing to trim.
+function firstClause(text: string): string {
+  const t = text.trim();
+  const sentence = t.match(/^[^.!?]*[.!?]/);
+  if (sentence) return sentence[0].trim();
+  const dash = t.split(/\s+[—–-]\s+/)[0];
+  return dash.trim();
 }
 
 export function ExercisePurpose({
@@ -51,9 +61,10 @@ export function ExercisePurpose({
 
   const coachCue = coachPurpose?.trim() || null;
 
-  // The resolver is TOTAL — it always returns a note. We still gate the curated
-  // backdrop on it being more specific than the pure fallback, so a plain
-  // exercise with no coach cue stays quiet rather than showing a generic line.
+  // The resolver is TOTAL — it always returns a note. We gate the curated
+  // backdrop on the category mapping: a plain exercise with no coach cue and a
+  // fallback note (no benefit category) stays quiet rather than showing a
+  // generic line.
   const note = resolveAdaptation({
     exerciseName,
     disciplineId,
@@ -64,14 +75,26 @@ export function ExercisePurpose({
     repsMax,
     loadMode
   });
-  const hasCurated = note.key !== "general-effort";
+  const category = categoryForKey(note.key);
 
   // Nothing to say → render nothing (the card is exactly as before).
-  if (!coachCue && !hasCurated) return null;
+  if (!coachCue && !category) return null;
 
-  // The collapsed one-liner. Coach voice wins the summary when present.
   const collapsedLabel = coachCue ? "Why · Coach" : "Why this";
-  const collapsedValue = coachCue ? coachCue : shortAdaptation(note);
+
+  // The expanded "why it works" one-liner. Default to the category's plain
+  // meaning; optionally add the first sentence of the richer library cue below
+  // it when it adds something the meaning doesn't (kills the paragraph either
+  // way — never the full multi-sentence clientCue).
+  const cueFirst = firstClause(note.clientCue);
+  const meaning = category?.meaning ?? null;
+  const cueAddsMore =
+    !!meaning &&
+    cueFirst.length > 0 &&
+    cueFirst.toLowerCase() !== meaning.toLowerCase() &&
+    cueFirst.length <= 130;
+
+  const caveatLine = note.caveat ? firstClause(note.caveat) : null;
 
   return (
     <div style={{ marginTop: 10 }}>
@@ -85,7 +108,8 @@ export function ExercisePurpose({
           display: "flex",
           alignItems: "center",
           gap: 8,
-          padding: "7px 10px",
+          minHeight: 44,
+          padding: "8px 10px",
           background: "var(--bg-tint)",
           border: "none",
           borderRadius: "var(--r-sm)",
@@ -106,19 +130,33 @@ export function ExercisePurpose({
         >
           {collapsedLabel}
         </span>
-        <span
-          style={{
-            flex: 1,
-            minWidth: 0,
-            fontSize: 12,
-            color: "var(--fg-secondary)",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap"
-          }}
-        >
-          {collapsedValue}
-        </span>
+
+        {/* Coach voice leads the summary when present (ellipsizes); otherwise
+            the chip is the whole summary. */}
+        {coachCue && (
+          <span
+            style={{
+              flex: 1,
+              minWidth: 0,
+              fontSize: 12,
+              color: "var(--fg-secondary)",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap"
+            }}
+          >
+            {coachCue}
+          </span>
+        )}
+
+        {/* Primary benefit chip — decorative span, never a nested tab stop.
+            flex-shrink:0 so it never ellipsizes. */}
+        {category && (
+          <span style={{ flexShrink: 0, marginLeft: coachCue ? 0 : "auto" }}>
+            <BenefitChip category={category} size="sm" />
+          </span>
+        )}
+
         <span
           aria-hidden
           style={{
@@ -126,7 +164,8 @@ export function ExercisePurpose({
             color: "var(--fg-tertiary)",
             transform: open ? "rotate(180deg)" : "none",
             transition: "transform var(--t-fast)",
-            flexShrink: 0
+            flexShrink: 0,
+            marginLeft: coachCue || category ? 0 : "auto"
           }}
         >
           <IcChevD size={14} />
@@ -145,7 +184,7 @@ export function ExercisePurpose({
             borderRadius: "var(--r-sm)",
             display: "flex",
             flexDirection: "column",
-            gap: 8
+            gap: 9
           }}
         >
           {coachCue && (
@@ -167,42 +206,45 @@ export function ExercisePurpose({
             </div>
           )}
 
-          {hasCurated && (
-            <div>
-              {coachCue && (
-                <div
-                  style={{
-                    fontSize: 10.5,
-                    fontWeight: 600,
-                    color: "var(--fg-tertiary)",
-                    marginBottom: 3,
-                    letterSpacing: 0
-                  }}
-                >
-                  Why it works
-                </div>
-              )}
-              <div style={{ fontSize: 12.5, color: "var(--fg-secondary)", lineHeight: 1.5 }}>
-                {note.clientCue}
+          {category && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              {/* Re-state what was tapped: the chip, then a single short why. */}
+              <div>
+                <BenefitChip category={category} size="sm" />
               </div>
-              {note.caveat && (
-                <div
-                  style={{
-                    fontSize: 12,
-                    color: "var(--fg-secondary)",
-                    lineHeight: 1.5,
-                    marginTop: 4
-                  }}
-                >
-                  {note.caveat}
+              <div style={{ fontSize: 12.5, color: "var(--fg-primary)", lineHeight: 1.5 }}>
+                {category.meaning}
+              </div>
+              {cueAddsMore && (
+                <div style={{ fontSize: 12, color: "var(--fg-secondary)", lineHeight: 1.5 }}>
+                  {cueFirst}
                 </div>
               )}
+
+              {caveatLine && (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "flex-start",
+                    gap: 6,
+                    fontSize: 12,
+                    color: "var(--fg-tertiary)",
+                    lineHeight: 1.45
+                  }}
+                >
+                  <span style={{ display: "inline-flex", flexShrink: 0, marginTop: 1 }}>
+                    <IcClock size={12} aria-hidden />
+                  </span>
+                  <span>{caveatLine}</span>
+                </div>
+              )}
+
               <div
                 style={{
                   fontSize: 11,
                   fontWeight: 500,
                   color: "var(--fg-tertiary)",
-                  marginTop: 6
+                  marginTop: 2
                 }}
               >
                 {note.adaptation} · {note.source}
