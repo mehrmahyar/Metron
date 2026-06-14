@@ -2,6 +2,8 @@
 // Keep the shape compatible with lib/types.ts so existing components keep working.
 import "server-only";
 import { db } from "./db";
+import { resolveAdaptation } from "./content/adaptations";
+import { topCategoryIds, type BenefitCategoryKey } from "./content/benefit-categories";
 import type {
   CalendarEvent,
   Client,
@@ -541,4 +543,38 @@ export async function getTodaysSession(clientId: string): Promise<TodaysSession 
     todayDayIndex: todaySchemaDay,
     exercises
   };
+}
+
+// Top benefit categories the client's ACTIVE program builds overall — resolved
+// across every prescribed exercise, deduped + ranked. Powers the "What this
+// program builds" bar on the client home. Returns [] with no active assignment.
+export async function getAssignedProgramBenefits(
+  clientId: string
+): Promise<BenefitCategoryKey[]> {
+  const assignment = await db.clientProgramAssignment.findFirst({
+    where: { clientId, status: "ACTIVE" },
+    orderBy: { startedAt: "desc" }
+  });
+  if (!assignment) return [];
+  const client = await db.client.findUnique({
+    where: { id: clientId },
+    select: { disciplineId: true }
+  });
+  const exercises = await db.programExercise.findMany({
+    where: { block: { week: { programId: assignment.programId } } },
+    select: { name: true, scheme: true, reps: true, repsMax: true, loadMode: true },
+    orderBy: { order: "asc" }
+  });
+  const noteKeys = exercises.map(
+    (ex) =>
+      resolveAdaptation({
+        exerciseName: ex.name,
+        disciplineId: client?.disciplineId ?? null,
+        scheme: ex.scheme,
+        reps: ex.reps,
+        repsMax: ex.repsMax,
+        loadMode: ex.loadMode
+      }).key
+  );
+  return topCategoryIds(noteKeys, 6);
 }

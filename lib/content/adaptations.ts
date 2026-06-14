@@ -209,7 +209,12 @@ export const ADAPTATION_LIBRARY: readonly AdaptationEntry[] = [
     match: {
       goal: ["strength"],
       repRange: ["low"],
-      scheme: ["straight", "top_backoff", "wave"],
+      // Heavy-single INTENT is defined by low reps + heavy load + a compound
+      // pattern, not by a scheme literal. We list the schemes that co-occur with
+      // top-end work (incl. the app's real per_set / superset tokens) so the
+      // scheme facet can BOOST without disqualifying — a heavy 5-rep back squat
+      // logged as `per_set` must still resolve to Strength, not be excluded.
+      scheme: ["straight", "top_backoff", "wave", "cluster", "per_set", "superset"],
       loadMode: ["percent_1rm", "absolute"],
       pattern: ["Squat", "Hinge", "Push", "Pull"],
     },
@@ -567,9 +572,25 @@ export const ADAPTATION_LIBRARY: readonly AdaptationEntry[] = [
   {
     key: "bone-mineral-density",
     match: {
-      goal: ["strength"],
-      pattern: ["Squat", "Hinge", "Carry"],
-      repRange: ["low", "moderate"],
+      // Bone density is a real but BACKGROUND adaptation of almost any loaded
+      // lift — surfacing it as the PRIMARY benefit of an ordinary compound reads
+      // as the app missing the point (a heavy squat is Strength first). So it is
+      // demoted to an explicit-signal fallback: it only scores when the exercise
+      // name carries a clear bone/osteo/impact intent. With no such token it
+      // scores 0 (fallback-tier) and can never outrank a real strength /
+      // hypertrophy / tendon match — but it stays reachable for the rare case it
+      // is genuinely the point (e.g. an osteoporosis-focused impact drill).
+      exerciseTokens: [
+        "bone",
+        "osteo",
+        "impact",
+        "plyo",
+        "jump",
+        "hop",
+        "bound",
+        "skip",
+        "depth jump",
+      ],
     },
     adaptation: "Bone mineral density",
     clientCue:

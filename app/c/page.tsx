@@ -5,6 +5,8 @@ import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { MetronScore } from "@/components/signature";
 import { readinessScore } from "@/lib/analytics/metrics/wellbeing";
+import { getAssignedProgramBenefits } from "@/lib/data";
+import { PurposeBar } from "@/components/purpose-bar";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +26,8 @@ export default async function ClientHome() {
   }
   const client = await loadClient(session.clientId);
   if (!client) return <NotClient />;
+
+  const programBenefits = await getAssignedProgramBenefits(client.id);
 
   const latestCheckin = await db.checkin.findFirst({
     where: { clientId: client.id },
@@ -110,6 +114,11 @@ export default async function ClientHome() {
           </div>
         </div>
       </div>
+
+      {/* What this program builds — program-level benefit modules (no prose). */}
+      {client.programWeeks > 0 && (
+        <PurposeBar title="What this program builds" categoryIds={programBenefits} />
+      )}
 
       {/* Readiness — a calm secondary note from your last check-in, never a
           traffic-light and never contradicting the plan above. */}

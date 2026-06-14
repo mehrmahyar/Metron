@@ -14,7 +14,6 @@ import { useRouter } from "next/navigation";
 import { IcCheck, IcChevL, IcClock, IcRefresh } from "@/lib/icons";
 import type { LoadMode, PrescribedSet, TodaysSession, TodaysSessionExercise } from "@/lib/types";
 import { WorkoutReceipt, type ReceiptExercise } from "@/components/workout-receipt";
-import { ExercisePurpose } from "@/components/exercise-purpose";
 import { SessionPurpose } from "@/components/session-purpose";
 
 type SetEntry = {
@@ -372,7 +371,6 @@ function PrescribedLogger({ session }: { session: TodaysSession }) {
 
       {/* Session purpose — calm "why today", coach focus leads or synthesized. */}
       <SessionPurpose
-        focus={session.focus}
         disciplineId={session.disciplineId}
         exercises={session.exercises}
       />
@@ -652,17 +650,6 @@ function ExerciseCard({
             {exercise.notes}
           </div>
         )}
-
-        {/* "Why this" — coach cue leads, else curated education. Calm + collapsed. */}
-        <ExercisePurpose
-          coachPurpose={exercise.purpose}
-          exerciseName={exercise.name}
-          disciplineId={disciplineId}
-          scheme={exercise.scheme}
-          reps={exercise.reps}
-          repsMax={exercise.repsMax}
-          loadMode={exercise.loadMode}
-        />
 
         {ghostLine && (
           <div

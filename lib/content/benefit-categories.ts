@@ -220,3 +220,25 @@ export function categoryForKey(noteKey: string): BenefitCategory | null {
   const id = ADAPTATION_KEY_TO_CATEGORY[noteKey];
   return id ? BENEFIT_CATEGORIES[id] : null;
 }
+
+/**
+ * Rank resolved note `key`s into the top DISTINCT benefit categories, deduped by
+ * category (two hypertrophy notes → one "Muscle size"), ordered by frequency
+ * then first appearance. The `general-effort` fallback (→ null) is suppressed.
+ * Pure + deterministic — shared by the session bar (logger) and the program bar
+ * (client home), so both rank the same way.
+ */
+export function topCategoryIds(noteKeys: string[], limit = 4): BenefitCategoryKey[] {
+  const counts = new Map<BenefitCategoryKey, { n: number; first: number }>();
+  noteKeys.forEach((k, i) => {
+    const c = categoryForKey(k);
+    if (!c) return;
+    const e = counts.get(c.id);
+    if (e) e.n += 1;
+    else counts.set(c.id, { n: 1, first: i });
+  });
+  return [...counts.entries()]
+    .sort((a, b) => b[1].n - a[1].n || a[1].first - b[1].first)
+    .slice(0, limit)
+    .map(([id]) => id);
+}
