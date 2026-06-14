@@ -52,9 +52,28 @@ type ExerciseInput = {
   restSec: number | null;
   notes: string | null;
   order: number;
+  // Richer prescription descriptors (additive; defaults keep old payloads valid).
+  loadMode: string;
+  repsMax: number | null;
+  tempo: string | null;
+  scheme: string;
+  groupId: string | null;
+  groupOrder: number | null;
+  setsJson: string | null;
+  purpose: string | null;
 };
-type BlockInput = { dayIndex: number; name: string; order: number; exercises: ExerciseInput[] };
+type BlockInput = {
+  dayIndex: number;
+  name: string;
+  order: number;
+  focus: string | null;
+  exercises: ExerciseInput[];
+};
 type WeekInput = { weekIndex: number; name: string; blocks: BlockInput[] };
+
+// Accepted enum values; anything else falls back to the safe default.
+const LOAD_MODES = new Set(["kg", "pct1rm", "rpe", "rir"]);
+const SCHEMES = new Set(["straight", "per_set", "superset", "amrap", "emom"]);
 
 function num(v: unknown, fallback: number): number {
   const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
@@ -67,6 +86,48 @@ function optNum(v: unknown): number | null {
 }
 function clampInt(n: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, Math.round(n)));
+}
+// Optional clamped int (null passthrough for absent values).
+function optClampInt(v: unknown, lo: number, hi: number): number | null {
+  const n = optNum(v);
+  return n == null ? null : clampInt(n, lo, hi);
+}
+// Trimmed string capped at `max`, or null when empty/absent.
+function optStr(v: unknown, max: number): string | null {
+  return typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null;
+}
+
+// Validate the incoming per-set array (the builder sends `sets` as an array for
+// scheme="per_set"). Each entry is clamped like the flat reps/load fields. Stored
+// as a JSON string, or null when absent/empty/invalid so the flat path is used.
+function parseSetsJson(v: unknown): string | null {
+  if (!Array.isArray(v)) return null;
+  const out: {
+    reps: number;
+    repsMax?: number;
+    load?: number;
+    rpe?: number;
+    note?: string;
+  }[] = [];
+  for (const item of v) {
+    if (!item || typeof item !== "object") continue;
+    const o = item as Record<string, unknown>;
+    const reps = optNum(o.reps);
+    if (reps == null) continue; // reps is required per set
+    const set: { reps: number; repsMax?: number; load?: number; rpe?: number; note?: string } = {
+      reps: clampInt(reps, 0, 1000)
+    };
+    const repsMax = optNum(o.repsMax);
+    if (repsMax != null) set.repsMax = clampInt(repsMax, 0, 1000);
+    const load = optNum(o.load);
+    if (load != null) set.load = Math.max(0, Math.min(10000, load));
+    const rpe = optNum(o.rpe);
+    if (rpe != null) set.rpe = Math.max(0, Math.min(10, rpe));
+    const note = optStr(o.note, 200);
+    if (note) set.note = note;
+    out.push(set);
+  }
+  return out.length ? JSON.stringify(out) : null;
 }
 
 // Validate + normalise the tree. Returns null on a structural problem (caller
@@ -89,6 +150,8 @@ function parseTree(raw: unknown): WeekInput[] | null {
         if (!e || typeof e !== "object") return null;
         const ex = e as Record<string, unknown>;
         if (typeof ex.name !== "string" || !ex.name.trim()) return null;
+        const loadMode = typeof ex.loadMode === "string" && LOAD_MODES.has(ex.loadMode) ? ex.loadMode : "kg";
+        const scheme = typeof ex.scheme === "string" && SCHEMES.has(ex.scheme) ? ex.scheme : "straight";
         exercises.push({
           name: ex.name.trim().slice(0, 120),
           exerciseLibId:
@@ -99,13 +162,23 @@ function parseTree(raw: unknown): WeekInput[] | null {
           rpe: optNum(ex.rpe),
           restSec: ex.restSec == null || ex.restSec === "" ? null : clampInt(num(ex.restSec, 0), 0, 7200),
           notes: typeof ex.notes === "string" && ex.notes.trim() ? ex.notes.trim().slice(0, 500) : null,
-          order: clampInt(num(ex.order, exercises.length), 0, 9999)
+          order: clampInt(num(ex.order, exercises.length), 0, 9999),
+          loadMode,
+          repsMax: optClampInt(ex.repsMax, 0, 1000),
+          tempo: optStr(ex.tempo, 8),
+          scheme,
+          groupId: optStr(ex.groupId, 64),
+          groupOrder: optClampInt(ex.groupOrder, 0, 99),
+          // Builder may send the per-set detail under `sets` (array) or `setsJson`.
+          setsJson: parseSetsJson(Array.isArray(ex.sets) ? ex.sets : ex.setsJson),
+          purpose: optStr(ex.purpose, 500)
         });
       }
       blocks.push({
         dayIndex: clampInt(num(bl.dayIndex, 0), 0, 6), // 0=Mon … 6=Sun
         name: bl.name.trim().slice(0, 120),
         order: clampInt(num(bl.order, blocks.length), 0, 9999),
+        focus: optStr(bl.focus, 200),
         exercises
       });
     }
@@ -181,6 +254,7 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
               dayIndex: b.dayIndex,
               name: b.name,
               order: b.order,
+              focus: b.focus,
               exercises: {
                 create: b.exercises.map((e) => ({
                   name: e.name,
@@ -191,7 +265,15 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
                   rpe: e.rpe,
                   restSec: e.restSec,
                   notes: e.notes,
-                  order: e.order
+                  order: e.order,
+                  loadMode: e.loadMode,
+                  repsMax: e.repsMax,
+                  tempo: e.tempo,
+                  scheme: e.scheme,
+                  groupId: e.groupId,
+                  groupOrder: e.groupOrder,
+                  setsJson: e.setsJson,
+                  purpose: e.purpose
                 }))
               }
             }))

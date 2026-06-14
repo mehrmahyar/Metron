@@ -327,6 +327,7 @@ const FOUNDATION_CURRENT_WEEK = 2; // resolves "today" to a real (or upcoming) b
 // Per training-day block template. loadKg is a sensible starting weight that
 // the per-week ramp nudges up; the workout logger overlays the client's own
 // last-performance ghost on top of these prescriptions.
+type SeedSet = { reps: number; repsMax?: number; load?: number; rpe?: number; note?: string };
 type SeedExercise = {
   name: string;
   exerciseLibId?: string;
@@ -336,16 +337,65 @@ type SeedExercise = {
   rpe?: number;
   restSec?: number;
   notes?: string;
+  // Richer prescription descriptors (additive). Omitted → schema defaults.
+  loadMode?: string;
+  repsMax?: number;
+  tempo?: string;
+  scheme?: string;
+  groupId?: string;
+  groupOrder?: number;
+  // Per-set detail for scheme "per_set". Loads here ramp with the weekly
+  // multiplier alongside flat loadKg.
+  sets_detail?: SeedSet[];
+  purpose?: string;
 };
-type SeedBlock = { dayIndex: number; name: string; exercises: SeedExercise[] };
+type SeedBlock = { dayIndex: number; name: string; focus?: string; exercises: SeedExercise[] };
 
+// These blocks deliberately showcase every new prescription capability so the
+// builder + logger UI agents (and the user) can see each scheme render:
+//   • block.focus            — Lower A session-purpose cue
+//   • tempo                  — Back Squat "31X1"
+//   • per-set top-set+back-off (scheme="per_set", sets_detail) — Back Squat
+//   • loadMode "rpe"         — Romanian Deadlift @ RPE
+//   • superset (groupId + groupOrder, scheme="superset") — Barbell Row / Pull-up
+//   • loadMode "pct1rm"      — Deadlift @ 80%
+//   • purpose cues           — several exercises
 const FOUNDATION_DAY_BLOCKS: SeedBlock[] = [
   {
     dayIndex: 0, // Monday — Lower (squat focus)
     name: "Lower A — Squat focus",
+    focus: "Build squat strength + tendon resilience through controlled tempo.",
     exercises: [
-      { name: "Back Squat", exerciseLibId: "back-squat", sets: 4, reps: 5, loadKg: 90, rpe: 8, restSec: 180 },
-      { name: "Romanian Deadlift", exerciseLibId: "rdl", sets: 3, reps: 8, loadKg: 80, rpe: 7, restSec: 120 },
+      // Top-set + back-off, expressed per set. loadKg carries the heaviest set so
+      // the flat fast-path stays sensible; sets_detail is authoritative for render.
+      {
+        name: "Back Squat",
+        exerciseLibId: "back-squat",
+        sets: 4,
+        reps: 5,
+        loadKg: 100,
+        rpe: 8,
+        restSec: 180,
+        tempo: "31X1",
+        scheme: "per_set",
+        purpose: "Top single to express strength, then back-off volume to build it.",
+        sets_detail: [
+          { reps: 3, load: 100, rpe: 8, note: "Top set — leave 2 in the tank." },
+          { reps: 6, load: 85, rpe: 7 },
+          { reps: 6, load: 85, rpe: 7 },
+          { reps: 6, load: 85, rpe: 8, note: "Last set — chase the rep, hold the tempo." }
+        ]
+      },
+      {
+        name: "Romanian Deadlift",
+        exerciseLibId: "rdl",
+        sets: 3,
+        reps: 8,
+        rpe: 7,
+        restSec: 120,
+        loadMode: "rpe",
+        purpose: "Hamstring + posterior-chain strength; pick a load that lands at RPE 7."
+      },
       { name: "Walking Lunge", exerciseLibId: "walking-lunge", sets: 3, reps: 10, loadKg: 20, rpe: 7, restSec: 90 },
       { name: "Hanging Leg Raise", exerciseLibId: "hanging-lr", sets: 3, reps: 12, rpe: 7, restSec: 60 }
     ]
@@ -353,18 +403,54 @@ const FOUNDATION_DAY_BLOCKS: SeedBlock[] = [
   {
     dayIndex: 2, // Wednesday — Upper (press focus)
     name: "Upper A — Press focus",
+    focus: "Press strength up top, balanced with a back-off pull superset.",
     exercises: [
       { name: "Bench Press", exerciseLibId: "bench-press", sets: 4, reps: 5, loadKg: 60, rpe: 8, restSec: 180 },
       { name: "Overhead Press", exerciseLibId: "ohp", sets: 3, reps: 8, loadKg: 35, rpe: 7, restSec: 120 },
-      { name: "Barbell Row", exerciseLibId: "barbell-row", sets: 3, reps: 8, loadKg: 50, rpe: 7, restSec: 120 },
-      { name: "Pull-up", exerciseLibId: "pull-up", sets: 3, reps: 8, rpe: 8, restSec: 90, notes: "Add band assist if needed." }
+      // Antagonist superset: Barbell Row (A1) paired with Pull-up (A2).
+      {
+        name: "Barbell Row",
+        exerciseLibId: "barbell-row",
+        sets: 3,
+        reps: 8,
+        loadKg: 50,
+        rpe: 7,
+        restSec: 30,
+        scheme: "superset",
+        groupId: "upper-a-pull",
+        groupOrder: 0,
+        purpose: "Paired with pull-ups to balance pressing volume and save time."
+      },
+      {
+        name: "Pull-up",
+        exerciseLibId: "pull-up",
+        sets: 3,
+        reps: 8,
+        rpe: 8,
+        restSec: 90,
+        notes: "Add band assist if needed.",
+        scheme: "superset",
+        groupId: "upper-a-pull",
+        groupOrder: 1
+      }
     ]
   },
   {
     dayIndex: 4, // Friday — Full body (deadlift focus)
     name: "Full Body B — Deadlift focus",
+    focus: "Heavy hinge at a fixed percentage; technical work while fresh.",
     exercises: [
-      { name: "Deadlift", exerciseLibId: "conv-dl", sets: 4, reps: 4, loadKg: 110, rpe: 8, restSec: 210 },
+      {
+        name: "Deadlift",
+        exerciseLibId: "conv-dl",
+        sets: 4,
+        reps: 4,
+        loadKg: 80,
+        rpe: 8,
+        restSec: 210,
+        loadMode: "pct1rm",
+        purpose: "Percentage-based work keeps the bar speed honest as you get stronger."
+      },
       { name: "Front Squat", exerciseLibId: "front-squat", sets: 3, reps: 6, loadKg: 60, rpe: 7, restSec: 150 },
       { name: "Bench Press", exerciseLibId: "bench-press", sets: 3, reps: 8, loadKg: 55, rpe: 7, restSec: 120 },
       { name: "Calf Raise", exerciseLibId: "calf-raise", sets: 4, reps: 12, loadKg: 40, rpe: 7, restSec: 60 }
@@ -435,18 +521,38 @@ async function seedFoundationProgram() {
             dayIndex: block.dayIndex,
             name: block.name,
             order: bi,
+            focus: block.focus ?? null,
             exercises: {
-              create: block.exercises.map((ex, ei) => ({
-                name: ex.name,
-                exerciseLibId: ex.exerciseLibId ?? null,
-                sets: ex.sets,
-                reps: ex.reps,
-                loadKg: ex.loadKg != null ? Math.round(ex.loadKg * mult) : null,
-                rpe: ex.rpe ?? null,
-                restSec: ex.restSec ?? null,
-                notes: ex.notes ?? null,
-                order: ei
-              }))
+              create: block.exercises.map((ex, ei) => {
+                // Per-set loads ramp with the same weekly multiplier as flat loadKg.
+                const setsJson = ex.sets_detail
+                  ? JSON.stringify(
+                      ex.sets_detail.map((s) => ({
+                        ...s,
+                        ...(s.load != null ? { load: Math.round(s.load * mult) } : {})
+                      }))
+                    )
+                  : null;
+                return {
+                  name: ex.name,
+                  exerciseLibId: ex.exerciseLibId ?? null,
+                  sets: ex.sets,
+                  reps: ex.reps,
+                  loadKg: ex.loadKg != null ? Math.round(ex.loadKg * mult) : null,
+                  rpe: ex.rpe ?? null,
+                  restSec: ex.restSec ?? null,
+                  notes: ex.notes ?? null,
+                  order: ei,
+                  loadMode: ex.loadMode ?? "kg",
+                  repsMax: ex.repsMax ?? null,
+                  tempo: ex.tempo ?? null,
+                  scheme: ex.scheme ?? "straight",
+                  groupId: ex.groupId ?? null,
+                  groupOrder: ex.groupOrder ?? null,
+                  setsJson,
+                  purpose: ex.purpose ?? null
+                };
+              })
             }
           }))
         }

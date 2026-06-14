@@ -8,7 +8,10 @@ import type {
   Discipline,
   DisciplinePillarSpec,
   Exercise,
+  LoadMode,
   Message,
+  PrescribedSet,
+  PrescriptionScheme,
   Priority,
   Program,
   ProgramDetail,
@@ -27,6 +30,33 @@ const csvNums = (s?: string | null): number[] =>
         .map((p) => Number(p.trim()))
         .filter((n) => Number.isFinite(n))
     : [];
+
+// Parse a ProgramExercise.setsJson column into PrescribedSet[]. Returns null on
+// absent or malformed JSON (defensive: a bad row must never crash a loader).
+// Each entry keeps only the recognised, finite-numeric fields.
+function parsePrescribedSets(raw: string | null | undefined): PrescribedSet[] | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    const sets: PrescribedSet[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== "object") continue;
+      const o = item as Record<string, unknown>;
+      const reps = typeof o.reps === "number" && Number.isFinite(o.reps) ? o.reps : null;
+      if (reps == null) continue; // reps is the one required field per set
+      const set: PrescribedSet = { reps };
+      if (typeof o.repsMax === "number" && Number.isFinite(o.repsMax)) set.repsMax = o.repsMax;
+      if (typeof o.load === "number" && Number.isFinite(o.load)) set.load = o.load;
+      if (typeof o.rpe === "number" && Number.isFinite(o.rpe)) set.rpe = o.rpe;
+      if (typeof o.note === "string" && o.note.trim()) set.note = o.note;
+      sets.push(set);
+    }
+    return sets.length ? sets : null;
+  } catch {
+    return null;
+  }
+}
 
 const muted = { value: "—" as const, tone: "muted" as const, sub: "" };
 
@@ -367,6 +397,7 @@ export async function getProgramDetail(
         dayIndex: b.dayIndex,
         name: b.name,
         order: b.order,
+        focus: b.focus ?? null,
         exercises: b.exercises.map((e) => ({
           id: e.id,
           exerciseLibId: e.exerciseLibId ?? null,
@@ -377,7 +408,15 @@ export async function getProgramDetail(
           rpe: e.rpe ?? null,
           restSec: e.restSec ?? null,
           notes: e.notes ?? null,
-          order: e.order
+          order: e.order,
+          loadMode: e.loadMode as LoadMode,
+          repsMax: e.repsMax ?? null,
+          tempo: e.tempo ?? null,
+          scheme: e.scheme as PrescriptionScheme,
+          groupId: e.groupId ?? null,
+          groupOrder: e.groupOrder ?? null,
+          purpose: e.purpose ?? null,
+          prescribedSets: parsePrescribedSets(e.setsJson)
         }))
       }))
     }))
@@ -465,6 +504,14 @@ export async function getTodaysSession(clientId: string): Promise<TodaysSession 
       restSec: e.restSec ?? null,
       notes: e.notes ?? null,
       order: e.order,
+      loadMode: e.loadMode as LoadMode,
+      repsMax: e.repsMax ?? null,
+      tempo: e.tempo ?? null,
+      scheme: e.scheme as PrescriptionScheme,
+      groupId: e.groupId ?? null,
+      groupOrder: e.groupOrder ?? null,
+      purpose: e.purpose ?? null,
+      prescribedSets: parsePrescribedSets(e.setsJson),
       lastPerformance: ghost
         ? {
             sets: ghost.sets,
@@ -488,6 +535,7 @@ export async function getTodaysSession(clientId: string): Promise<TodaysSession 
     weekName: week.name,
     blockId: block.id,
     blockName: block.name,
+    focus: block.focus ?? null,
     dayIndex: block.dayIndex,
     isToday,
     todayDayIndex: todaySchemaDay,

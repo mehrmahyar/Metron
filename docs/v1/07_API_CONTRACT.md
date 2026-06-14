@@ -173,6 +173,81 @@ Validates `disciplineId` against the `Discipline` table (rejected `400` if
 unknown). Seeds a linear volume curve scaled to weeks. Returns the created
 `Program` row with `draft: true, builtIn: false`.
 
+### `GET /api/programs/[id]`
+
+Returns the program's full tree (`weeks[] → blocks[] → exercises[]`) via
+`lib/data.ts:getProgramDetail`. A coach reads their own programs; built-in
+templates are readable by any signed-in coach (so they can be cloned).
+`setsJson` is parsed out to a `prescribedSets[]` array on each exercise.
+
+### `PUT /api/programs/[id]`
+
+Full-tree write. The whole `weeks → blocks → exercises` sub-tree is rebuilt
+inside one transaction (payload `id`s are ignored; assignments + logs are
+untouched). The tree may arrive as `weeks` (preferred) or `tree`; program
+metadata (`name`, `summary`, `goal`, `level`, `sessionsPerWeek`, `weeks`,
+`draft`) may ride along in the same call.
+
+```jsonc
+{
+  "weeks": [
+    {
+      "weekIndex": 1,
+      "name": "Base",
+      "blocks": [
+        {
+          "dayIndex": 0,
+          "name": "Lower A",
+          "order": 0,
+          "focus": "Heavy squat, then accessory volume",   // optional
+          "exercises": [
+            {
+              "name": "Back squat",
+              "sets": 4,
+              "reps": 3,
+              "repsMax": 5,                 // optional — upper bound of a rep range
+              "loadKg": 82.5,
+              "loadMode": "pct1rm",         // kg | pct1rm | rpe | rir; pct1rm = % of e1RM
+              "rpe": 8,
+              "tempo": "30X1",              // optional
+              "restSec": 180,
+              "scheme": "per_set",          // straight | per_set | superset | amrap | emom
+              "groupId": null,              // supersets: shared id across members
+              "groupOrder": null,           // A1=0, A2=1, …
+              "purpose": "Primary strength driver", // optional client-facing cue
+              // Per-set detail (pyramid / top-set + back-off / drop). Sent as
+              // `sets[]` (array) OR as a `setsJson` string. Omit for flat sets/reps.
+              "sets": [
+                { "reps": 5, "load": 70, "rpe": 7 },
+                { "reps": 3, "load": 80, "rpe": 8 },
+                { "reps": 1, "load": 90, "rpe": 9, "note": "top single" }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+- Auth: signed-in coach who owns the program (`401` / `403` / `404`).
+- Structural validation is hand-rolled: each `week` needs `blocks[]`, each
+  `block` a non-empty `name`, each `exercise` a non-empty `name`; otherwise
+  `400`. Empty `weeks: []` is valid and clears the program.
+- Enums are clamped to a safe default on bad input: `loadMode` → `kg`,
+  `scheme` → `straight`. Numbers are range-clamped; strings are trimmed and
+  length-capped (`tempo` ≤ 8, `notes`/`purpose` ≤ 500, `focus` ≤ 200).
+- `setsJson` accepts either the `sets[]` array or a `setsJson` string; each
+  entry requires `reps` and may carry `repsMax` / `load` / `rpe` / `note`.
+  Empty/invalid → `null` (the flat `sets`/`reps`/`loadKg` path is used).
+- Returns the saved tree (same shape as `GET /api/programs/[id]`).
+
+> The client-facing "why this matters" copy is a deterministic, sourced
+> lookup in `lib/content/adaptations.ts` — no schema or API surface. The
+> `purpose` (exercise) and `focus` (block) fields above are the coach's own
+> free-text cues.
+
 ---
 
 ## Exercises

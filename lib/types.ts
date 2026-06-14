@@ -183,6 +183,32 @@ export type Message = {
 // dayIndex convention is 0=Mon … 6=Sun throughout.
 // ───────────────────────────────────────────────────────────────────
 
+// How a load value is interpreted across a prescription.
+//   kg     — absolute kilograms (the default / fast path)
+//   pct1rm — percentage of the client's current e1RM for the lift
+//   rpe    — target rate of perceived exertion (1–10); load is athlete-selected
+//   rir    — reps in reserve (≈ 10 − RPE); load is athlete-selected
+export type LoadMode = "kg" | "pct1rm" | "rpe" | "rir";
+
+// How a prescribed exercise renders.
+//   straight — same reps × load across all sets (the default)
+//   per_set  — per-set detail array drives the rows (pyramid / top-set+back-off / drop)
+//   superset — grouped with siblings sharing a groupId; interleave by round
+//   amrap    — as many reps/rounds as possible in a fixed window
+//   emom     — every minute on the minute
+export type PrescriptionScheme = "straight" | "per_set" | "superset" | "amrap" | "emom";
+
+// One prescribed set when scheme = "per_set". Mirrors the parsed shape of the
+// `setsJson` column. `reps` is the lower/fixed value; `repsMax` (when set) makes
+// it a range. `load` is interpreted per the exercise's loadMode.
+export type PrescribedSet = {
+  reps: number;
+  repsMax?: number;
+  load?: number;
+  rpe?: number;
+  note?: string;
+};
+
 export type ProgramExerciseNode = {
   id: string;
   exerciseLibId: string | null;
@@ -194,6 +220,17 @@ export type ProgramExerciseNode = {
   restSec: number | null;
   notes: string | null;
   order: number;
+  // ─── Richer prescription descriptors ───
+  loadMode: LoadMode;
+  repsMax: number | null; // upper bound of a rep range; null = fixed reps
+  tempo: string | null; // e.g. "30X1" / "3-1-1-0"; null = unspecified
+  scheme: PrescriptionScheme;
+  groupId: string | null; // supersets: members share this
+  groupOrder: number | null; // order within the superset (A1=0, A2=1…)
+  purpose: string | null; // coach's client-facing "why this exercise" cue
+  // Parsed `setsJson` (one entry per prescribed set, in order). Null = use the
+  // flat sets/reps/loadKg fast path.
+  prescribedSets: PrescribedSet[] | null;
 };
 
 export type ProgramBlockNode = {
@@ -201,6 +238,7 @@ export type ProgramBlockNode = {
   dayIndex: number; // 0=Mon … 6=Sun
   name: string;
   order: number;
+  focus: string | null; // coach's session-level purpose; null = no cue
   exercises: ProgramExerciseNode[];
 };
 
@@ -259,6 +297,15 @@ export type TodaysSessionExercise = {
   restSec: number | null;
   notes: string | null;
   order: number;
+  // ─── Richer prescription descriptors (mirrors ProgramExerciseNode) ───
+  loadMode: LoadMode;
+  repsMax: number | null;
+  tempo: string | null;
+  scheme: PrescriptionScheme;
+  groupId: string | null;
+  groupOrder: number | null;
+  purpose: string | null;
+  prescribedSets: PrescribedSet[] | null;
   // Most recent matching WorkoutLog for this client + exerciseName, or null.
   lastPerformance: LastPerformanceGhost | null;
 };
@@ -274,6 +321,8 @@ export type TodaysSession = {
   weekName: string;
   blockId: string;
   blockName: string;
+  // The resolved block's session-level focus cue (ProgramBlock.focus); null = none.
+  focus: string | null;
   dayIndex: number; // 0=Mon … 6=Sun of the resolved block
   // true → the resolved block is today's; false → today is a rest day and
   // this is the next training day this week, surfaced as "upcoming".

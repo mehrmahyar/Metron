@@ -163,8 +163,44 @@ A program is the unit a coach assigns to a client.
 | `volCsv` | `String` | Weekly volume curve |
 
 The program-as-weeks-as-blocks-as-exercises hierarchy is presented in
-[09 — Programs](./09_PROGRAMS_AND_EXERCISES.md). The MVP stores only the
-program header and a volume curve; full session structure is Proposed.
+[09 — Programs](./09_PROGRAMS_AND_EXERCISES.md). The header and volume curve
+above live on `Program`; the session structure is stored in the
+`ProgramWeek → ProgramBlock → ProgramExercise` sub-tree below.
+
+### ProgramBlock
+
+One training day inside a `ProgramWeek` (a week owns many blocks). Only the
+prescription descriptors documented here are listed — see `prisma/schema.prisma`
+for the full row (`id`, `weekId`, `dayIndex`, `name`, `order`).
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `dayIndex` | `Int` | 0 = Monday … 6 = Sunday |
+| `focus` | `String?` | Coach's session-level purpose cue ("what today is about"). Null = no cue. Surfaced to the client. |
+
+### ProgramExercise
+
+One prescribed exercise inside a `ProgramBlock`. The base prescription is the
+flat `sets`/`reps`/`loadKg`/`rpe`/`restSec`/`notes` fast path. The descriptors
+below were added additively — all nullable or defaulted, so pre-existing rows
+and payloads stay valid.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `loadMode` | `String @default("kg")` | How the load value (`loadKg`, and per-set `load` in `setsJson`) is interpreted: `kg` \| `pct1rm` \| `rpe` \| `rir`. `pct1rm` means the stored load is a **percentage of e1RM, not kilograms**. |
+| `repsMax` | `Int?` | Upper bound of a rep RANGE; `reps` holds the lower/fixed value. Null = fixed reps. |
+| `tempo` | `String?` | Tempo string, e.g. `"30X1"` / `"3-1-1-0"`. Null = unspecified. |
+| `scheme` | `String @default("straight")` | Rendering scheme: `straight` \| `per_set` \| `superset` \| `amrap` \| `emom`. |
+| `groupId` | `String?` | Supersets: members of one group share a `groupId`. Null when ungrouped. |
+| `groupOrder` | `Int?` | Order within the superset (A1 = 0, A2 = 1, …). Null when ungrouped. |
+| `setsJson` | `String?` | Per-set detail when `scheme = "per_set"` — the primitive that expresses **pyramids / top-set + back-off / drop sets**. JSON array of `{ reps, repsMax?, load?, rpe?, note? }`, one entry per set in order. Null = use the flat `sets`/`reps`/`loadKg` path. |
+| `purpose` | `String?` | Coach's client-facing "why this exercise" cue. Null = no cue. |
+
+> The deterministic, client-facing "why this matters" content (the adaptation
+> behind quiet work — a heavy single, an easy run, a tempo squat) is a curated,
+> sourced lookup library in `lib/content/adaptations.ts`, not a schema field. It
+> mirrors the ethos of `lib/analytics/disclosures.ts`. `purpose`/`focus` are the
+> coach's own free-text overrides.
 
 ### ExerciseLib
 

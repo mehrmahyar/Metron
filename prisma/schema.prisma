@@ -221,6 +221,8 @@ model ProgramBlock {
   dayIndex  Int    // 0=Mon ... 6=Sun
   name      String
   order     Int    @default(0)
+  // Coach's session-level purpose / "what today is about". Null = no cue.
+  focus     String?
 
   week      ProgramWeek      @relation(fields: [weekId], references: [id], onDelete: Cascade)
   exercises ProgramExercise[]
@@ -238,6 +240,26 @@ model ProgramExercise {
   restSec       Int?
   notes         String?
   order         Int     @default(0)
+
+  // ─── Richer prescription descriptors (additive, all nullable/defaulted) ───
+  // How the `loadKg`/per-set `load` value is interpreted: "kg" | "pct1rm" | "rpe" | "rir".
+  loadMode      String  @default("kg")
+  // Upper bound for a rep RANGE; `reps` stays the lower/fixed value. Null = fixed reps.
+  repsMax       Int?
+  // 4-char tempo string e.g. "30X1" / "3-1-1-0". Null = unspecified.
+  tempo         String?
+  // Rendering scheme: "straight" | "per_set" | "superset" | "amrap" | "emom".
+  scheme        String  @default("straight")
+  // Supersets: members of one group share a groupId.
+  groupId       String?
+  // Order within the superset (A1=0, A2=1, …). Null when ungrouped.
+  groupOrder    Int?
+  // Per-set detail when scheme="per_set" (pyramid / top-set+back-off / drop).
+  // JSON array of { reps, repsMax?, load?, rpe?, note? } — one entry per set, in
+  // order. Null = use the flat sets/reps/loadKg fast path.
+  setsJson      String?
+  // Coach's client-facing "why this exercise" cue. Null = no cue.
+  purpose       String?
 
   block ProgramBlock @relation(fields: [blockId], references: [id], onDelete: Cascade)
 }
