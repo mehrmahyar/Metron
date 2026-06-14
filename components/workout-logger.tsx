@@ -12,8 +12,10 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { IcCheck, IcChevL, IcClock, IcRefresh } from "@/lib/icons";
-import type { TodaysSession, TodaysSessionExercise } from "@/lib/types";
+import type { LoadMode, PrescribedSet, TodaysSession, TodaysSessionExercise } from "@/lib/types";
 import { WorkoutReceipt, type ReceiptExercise } from "@/components/workout-receipt";
+import { ExercisePurpose } from "@/components/exercise-purpose";
+import { SessionPurpose } from "@/components/session-purpose";
 
 type SetEntry = {
   reps: number;
@@ -28,14 +30,120 @@ type ExerciseState = {
 
 const WEEKDAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+// ──────────────────────────── Prescription formatting ────────────────────────────
+// Mirrors the coach builder's display conventions EXACTLY so the client reads the
+// same prescription the coach wrote.
+
+// Load by mode. pct1rm is a percentage — NEVER append kg.
+function fmtLoad(load: number | null | undefined, mode: LoadMode): string | null {
+  if (load == null) return null;
+  switch (mode) {
+    case "pct1rm":
+      return `${load}%`;
+    case "rpe":
+      return `RPE ${load}`;
+    case "rir":
+      return `${load} RIR`;
+    case "kg":
+    default:
+      return `${load} kg`;
+  }
+}
+
+// Reps with optional range: "8–12" when repsMax set, else "8".
+function fmtReps(reps: number, repsMax: number | null | undefined): string {
+  return repsMax != null && repsMax > reps ? `${reps}–${repsMax}` : `${reps}`;
+}
+
+// The flat prescription line for an exercise (sets × reps · load · tempo).
+function flatPrescription(ex: TodaysSessionExercise): string {
+  const parts: string[] = [`${ex.sets} × ${fmtReps(ex.reps, ex.repsMax)}`];
+  // For RPE/RIR modes the target lives in rpe/loadKg per the coach's choice; show
+  // whichever is present so the intensity cue is never lost.
+  const load = fmtLoad(ex.loadKg, ex.loadMode);
+  if (load) parts.push(load);
+  else if ((ex.loadMode === "rpe" || ex.loadMode === "rir") && ex.rpe != null) {
+    parts.push(ex.loadMode === "rpe" ? `RPE ${ex.rpe}` : `${ex.rpe} RIR`);
+  }
+  // RPE shown separately only when load is an absolute/percent target.
+  if ((ex.loadMode === "kg" || ex.loadMode === "pct1rm") && ex.rpe != null) {
+    parts.push(`RPE ${ex.rpe}`);
+  }
+  if (ex.tempo) parts.push(`Tempo ${ex.tempo}`);
+  return parts.join(" · ");
+}
+
+// One per-set target line, e.g. "1 × 3 @ 100 kg" / "3 × 5 @ 85%".
+function fmtPrescribedSet(ps: PrescribedSet, mode: LoadMode): string {
+  const reps = fmtReps(ps.reps, ps.repsMax);
+  const load = fmtLoad(ps.load, mode);
+  let line = `1 × ${reps}`;
+  if (load) line += ` @ ${load}`;
+  else if (ps.rpe != null) line += ` @ RPE ${ps.rpe}`;
+  return line;
+}
+
+// Seed loggable set rows. Prefer the richer per-set prescription; fall back to
+// the flat sets/reps/loadKg fast path. RPE/RIR modes seed load from 0 (athlete
+// selects) but carry the rpe target into the rpe column.
 function seedSets(ex: TodaysSessionExercise): SetEntry[] {
+  // The load column always logs actual kg lifted. Only kg-mode prescriptions
+  // carry a meaningful kg target to prefill; %1RM / RPE / RIR are athlete-
+  // selected, so the column starts empty and the target shows in the line above.
+  if (ex.prescribedSets && ex.prescribedSets.length > 0) {
+    return ex.prescribedSets.map((ps) => ({
+      reps: ps.reps ?? 0,
+      load: ex.loadMode === "kg" ? ps.load ?? 0 : 0,
+      rpe: ps.rpe ?? ex.rpe ?? "",
+      done: false
+    }));
+  }
   const count = Math.max(1, ex.sets);
   return Array.from({ length: count }, () => ({
     reps: ex.reps ?? 0,
-    load: ex.loadKg ?? 0,
+    load: ex.loadMode === "kg" ? ex.loadKg ?? 0 : 0,
     rpe: ex.rpe ?? "",
     done: false
   }));
+}
+
+// Build render groups: consecutive exercises sharing a non-null groupId collapse
+// into one superset group; everything else is a singleton. Each member keeps its
+// original index `i` so state + logging stay strictly per-exercise.
+type RenderItem =
+  | { kind: "single"; index: number; ex: TodaysSessionExercise }
+  | { kind: "group"; groupId: string; members: { index: number; ex: TodaysSessionExercise }[] };
+
+function buildRenderItems(exercises: TodaysSessionExercise[]): RenderItem[] {
+  const items: RenderItem[] = [];
+  let i = 0;
+  while (i < exercises.length) {
+    const ex = exercises[i];
+    if (ex.groupId) {
+      const members: { index: number; ex: TodaysSessionExercise }[] = [];
+      const gid = ex.groupId;
+      while (i < exercises.length && exercises[i].groupId === gid) {
+        members.push({ index: i, ex: exercises[i] });
+        i += 1;
+      }
+      // A group of one degrades to a single card (no false "superset" cue).
+      if (members.length > 1) {
+        items.push({ kind: "group", groupId: gid, members });
+      } else {
+        items.push({ kind: "single", index: members[0].index, ex: members[0].ex });
+      }
+    } else {
+      items.push({ kind: "single", index: i, ex });
+      i += 1;
+    }
+  }
+  return items;
+}
+
+// A1 / A2 / … position label for a superset member.
+function memberLabel(ex: TodaysSessionExercise, fallbackIdx: number): string {
+  const order = ex.groupOrder != null ? ex.groupOrder : fallbackIdx;
+  return `A${order + 1}`;
 }
 
 function fmtGhostDate(iso: string): string {
@@ -198,6 +306,11 @@ function PrescribedLogger({ session }: { session: TodaysSession }) {
     ? "Today"
     : `Upcoming · ${WEEKDAY[session.dayIndex] ?? ""}`;
 
+  const renderItems = useMemo(
+    () => buildRenderItems(session.exercises),
+    [session.exercises]
+  );
+
   return (
     <div style={{ position: "relative", minHeight: "100%", paddingTop: 16 }}>
       <div style={{ padding: "0 16px 10px", display: "flex", alignItems: "center", gap: 8 }}>
@@ -257,19 +370,46 @@ function PrescribedLogger({ session }: { session: TodaysSession }) {
         )}
       </div>
 
-      {/* Exercise cards */}
+      {/* Session purpose — calm "why today", coach focus leads or synthesized. */}
+      <SessionPurpose
+        focus={session.focus}
+        disciplineId={session.disciplineId}
+        exercises={session.exercises}
+      />
+
+      {/* Exercise cards (singletons + superset groups) */}
       <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 12 }}>
-        {session.exercises.map((ex, i) => (
-          <ExerciseCard
-            key={ex.id}
-            exercise={ex}
-            sets={state[i].sets}
-            onUpdateSet={(setIdx, patch) => updateSet(i, setIdx, patch)}
-            onToggle={(setIdx) => toggleDone(i, setIdx)}
-            onAddSet={() => addSet(i)}
-            onUseLast={() => useLast(i, ex)}
-          />
-        ))}
+        {renderItems.map((item) =>
+          item.kind === "single" ? (
+            <ExerciseCard
+              key={item.ex.id}
+              exercise={item.ex}
+              disciplineId={session.disciplineId}
+              sets={state[item.index].sets}
+              onUpdateSet={(setIdx, patch) => updateSet(item.index, setIdx, patch)}
+              onToggle={(setIdx) => toggleDone(item.index, setIdx)}
+              onAddSet={() => addSet(item.index)}
+              onUseLast={() => useLast(item.index, item.ex)}
+            />
+          ) : (
+            <SupersetGroup key={item.groupId}>
+              {item.members.map((m, mi) => (
+                <ExerciseCard
+                  key={m.ex.id}
+                  exercise={m.ex}
+                  disciplineId={session.disciplineId}
+                  positionLabel={memberLabel(m.ex, mi)}
+                  inGroup
+                  sets={state[m.index].sets}
+                  onUpdateSet={(setIdx, patch) => updateSet(m.index, setIdx, patch)}
+                  onToggle={(setIdx) => toggleDone(m.index, setIdx)}
+                  onAddSet={() => addSet(m.index)}
+                  onUseLast={() => useLast(m.index, m.ex)}
+                />
+              ))}
+            </SupersetGroup>
+          )
+        )}
       </div>
 
       {error && (
@@ -343,10 +483,53 @@ function PrescribedLogger({ session }: { session: TodaysSession }) {
   );
 }
 
+// ──────────────────────────── Superset group ────────────────────────────
+// Wraps consecutive same-groupId exercises so they read as "do these back-to-
+// back". One bordered container, an accent-soft header carrying the shared rest,
+// A1/A2 pills on each member. Logging stays strictly per-exercise.
+
+function SupersetGroup({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      role="group"
+      aria-label="Superset"
+      style={{
+        border: "1px solid var(--border-default)",
+        borderLeft: "2px solid var(--accent)",
+        borderRadius: "var(--r-lg)",
+        background: "var(--bg-base)",
+        overflow: "hidden"
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "8px 13px",
+          background: "var(--accent-soft)",
+          color: "var(--accent-ink)"
+        }}
+      >
+        <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: 0 }}>Superset</span>
+        <span style={{ fontSize: 11, color: "var(--accent-ink)", opacity: 0.85 }}>
+          Move between these — rest only after the round
+        </span>
+      </div>
+      <div style={{ padding: 8, display: "flex", flexDirection: "column", gap: 8 }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 // ──────────────────────────── Exercise card ────────────────────────────
 
 function ExerciseCard({
   exercise,
+  disciplineId,
+  positionLabel,
+  inGroup = false,
   sets,
   onUpdateSet,
   onToggle,
@@ -354,18 +537,27 @@ function ExerciseCard({
   onUseLast
 }: {
   exercise: TodaysSessionExercise;
+  disciplineId: string | null;
+  positionLabel?: string;
+  inGroup?: boolean;
   sets: SetEntry[];
   onUpdateSet: (setIdx: number, patch: Partial<SetEntry>) => void;
   onToggle: (setIdx: number) => void;
   onAddSet: () => void;
   onUseLast: () => void;
 }) {
-  const prescription = useMemo(() => {
-    const parts: string[] = [`${exercise.sets} × ${exercise.reps}`];
-    if (exercise.loadKg != null) parts.push(`@ ${exercise.loadKg} kg`);
-    if (exercise.rpe != null) parts.push(`RPE ${exercise.rpe}`);
-    return parts.join(" · ");
-  }, [exercise.sets, exercise.reps, exercise.loadKg, exercise.rpe]);
+  const prescription = useMemo(() => flatPrescription(exercise), [exercise]);
+
+  // Per-set targets (top-set + back-off, pyramids …) when the coach prescribed
+  // detail. Shown as a compact row of chips above the loggable rows.
+  const perSetTargets =
+    exercise.scheme === "per_set" && exercise.prescribedSets && exercise.prescribedSets.length > 0
+      ? exercise.prescribedSets
+      : null;
+
+  // Rest cue. A grouped member's rest belongs to the round (the group header
+  // says so), so we only show per-exercise rest on standalone cards.
+  const restCue = !inGroup && exercise.restSec != null ? `${exercise.restSec}s rest` : null;
 
   const g = exercise.lastPerformance;
   const ghostLine = g
@@ -378,35 +570,99 @@ function ExerciseCard({
     <div
       style={{
         background: "var(--bg-surface)",
-        border: "1px solid var(--border-subtle)",
-        borderRadius: "var(--r-lg)",
-        boxShadow: "var(--sh-xs)",
+        border: inGroup ? "1px solid var(--border-subtle)" : "1px solid var(--border-subtle)",
+        borderRadius: inGroup ? "var(--r-md)" : "var(--r-lg)",
+        boxShadow: inGroup ? "none" : "var(--sh-xs)",
         overflow: "hidden"
       }}
     >
       <div style={{ padding: "14px 14px 10px" }}>
-        <div style={{ fontSize: 17, fontWeight: 600, letterSpacing: "-0.02em" }}>
-          {exercise.name}
+        <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+          {positionLabel && (
+            <span
+              className="mono"
+              style={{
+                fontSize: 11,
+                fontWeight: 600,
+                color: "var(--fg-secondary)",
+                background: "var(--bg-inset)",
+                borderRadius: "var(--r-xs)",
+                padding: "2px 6px",
+                flexShrink: 0
+              }}
+            >
+              {positionLabel}
+            </span>
+          )}
+          <div style={{ fontSize: 17, fontWeight: 600, letterSpacing: "-0.02em" }}>
+            {exercise.name}
+          </div>
         </div>
-        <div style={{ fontSize: 12.5, color: "var(--fg-secondary)", marginTop: 3 }}>
-          {prescription}
+        <div
+          style={{
+            fontSize: 12.5,
+            color: "var(--fg-secondary)",
+            marginTop: 3,
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "baseline",
+            gap: 8
+          }}
+        >
+          <span>{prescription}</span>
+          {restCue && <span style={{ color: "var(--fg-tertiary)" }}>{restCue}</span>}
         </div>
 
+        {perSetTargets && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+            {perSetTargets.map((ps, k) => (
+              <span
+                key={k}
+                className="tab-num"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                  padding: "3px 8px",
+                  borderRadius: "var(--r-sm)",
+                  background: "var(--bg-inset)",
+                  color: "var(--fg-secondary)",
+                  fontSize: 11.5,
+                  fontWeight: 500
+                }}
+                title={ps.note || undefined}
+              >
+                <span style={{ color: "var(--fg-tertiary)" }}>{k + 1}</span>
+                {fmtPrescribedSet(ps, exercise.loadMode)}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Execution instruction (distinct from the "why" below). */}
         {exercise.notes && (
           <div
             style={{
-              marginTop: 10,
-              padding: "9px 11px",
-              background: "var(--accent-soft)",
-              color: "var(--accent-ink)",
-              borderRadius: "var(--r-sm)",
-              fontSize: 12.5,
+              marginTop: 9,
+              fontSize: 12,
+              color: "var(--fg-secondary)",
               lineHeight: 1.5
             }}
           >
             {exercise.notes}
           </div>
         )}
+
+        {/* "Why this" — coach cue leads, else curated education. Calm + collapsed. */}
+        <ExercisePurpose
+          coachPurpose={exercise.purpose}
+          exerciseName={exercise.name}
+          disciplineId={disciplineId}
+          scheme={exercise.scheme}
+          reps={exercise.reps}
+          repsMax={exercise.repsMax}
+          loadMode={exercise.loadMode}
+        />
 
         {ghostLine && (
           <div
