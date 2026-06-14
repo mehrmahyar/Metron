@@ -229,8 +229,8 @@ export default async function CoachHome() {
               />
               <div style={{ marginTop: 10, fontSize: 13.5, color: "var(--fg-secondary)", lineHeight: 1.55 }}>
                 {flagged === 0
-                  ? "Roster's calm today — nothing flagged."
-                  : `${flagged} ${flagged === 1 ? "client needs" : "clients need"} a decision today. Here's who, why, and what to do.`}
+                  ? "Every client reviewed — nothing needs you today."
+                  : "Start at the top of the queue below — highest priority first."}
               </div>
             </div>
           </div>

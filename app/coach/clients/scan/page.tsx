@@ -321,7 +321,7 @@ export default function ClientScanPage() {
 
 // ──────────────────────────── ACWR threshold band ────────────────────────────
 function ThresholdBand({ clients: list }: { clients: typeof clients }) {
-  // 0.8 – 1.3 is the safe band. Below 0.8 = under, above 1.3 = risky.
+  // 0.8 – 1.3 is the typical band. Below 0.8 = under, above 1.3 = risky.
   const min = 0.6;
   const max = 1.7;
   const span = max - min;
@@ -357,7 +357,7 @@ function ThresholdBand({ clients: list }: { clients: typeof clients }) {
           className="tab-num mono"
           style={{ fontSize: 10, color: "var(--fg-tertiary)" }}
         >
-          Safe band 0.80–1.30
+          Typical band 0.80–1.30
         </div>
       </div>
       <div

@@ -37,9 +37,9 @@ function loadBook(m: Metrics, name: string): Phrasebook {
     load: {
       good: {
         coach: {
-          headline: `${name}'s load sits in the sweet spot`,
+          headline: `${name}'s load is ramping steadily`,
           why: [
-            `ACWR is ${acwr} — comfortably inside the 0.8–1.3 safe band`,
+            `ACWR is ${acwr} — within the typical 0.8–1.3 band`,
             `Acute and chronic volumes are tracking together`,
             `No major RPE spikes in the last week`
           ],
@@ -283,7 +283,7 @@ function loadBook(m: Metrics, name: string): Phrasebook {
         coach: {
           headline: `Recovery in the red`,
           why: [
-            `Wellbeing ${fmt(m.wellbeing, "/5")} — well below the safe band`,
+            `Wellbeing ${fmt(m.wellbeing, "/5")} — well below the typical range`,
             `Stress, sleep deficit, or pain flags compounding`,
             `Progression here will backfire`
           ],

@@ -80,7 +80,7 @@ export function weeklyTss(
     };
   }
   let tone: Tone = "good";
-  let reason = "Weekly TSS in the safe band";
+  let reason = "Weekly TSS in the typical range";
   if (total > 700) {
     tone = "risk";
     reason = "Weekly TSS above sustainable ceiling";
