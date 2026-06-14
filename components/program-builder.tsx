@@ -2456,8 +2456,11 @@ function summarize(ex: ExNode, inGroup: boolean): string {
 
   const parts = [`${ex.sets} × ${fmtReps(ex.reps, ex.repsMax)}`];
   if (ex.loadKg != null) parts.push(fmtLoad(ex.loadKg, ex.loadMode));
-  // For RPE/RIR modes effort is in the load value; only show a separate RPE in
-  // kg / %1RM modes.
+  // For RPE/RIR modes the target lives in `rpe` (loadKg is null); surface it so
+  // the effort cue is never dropped — mirrors the logger's flatPrescription.
+  else if ((ex.loadMode === "rpe" || ex.loadMode === "rir") && ex.rpe != null)
+    parts.push(ex.loadMode === "rpe" ? `RPE ${ex.rpe}` : `${ex.rpe} RIR`);
+  // Show a separate RPE only when load is an absolute / %1RM target.
   if (ex.rpe != null && (ex.loadMode === "kg" || ex.loadMode === "pct1rm")) parts.push(`RPE ${ex.rpe}`);
   if (ex.tempo) parts.push(ex.tempo);
   if (!inGroup && ex.restSec != null) parts.push(`${ex.restSec}s rest`);

@@ -751,6 +751,18 @@ interface NormalizedInput {
   exerciseNameLower: string | null;
 }
 
+// The app's LoadMode vocabulary ("kg" | "pct1rm" | "rpe" | "rir") differs from
+// the library's facet vocabulary ("absolute" | "percent_1rm" | "rpe" | "rir" | …).
+// Alias the two that diverge so %1RM / absolute entries match instead of being
+// disqualified; rpe/rir already line up.
+function normalizeLoadMode(m: string | null | undefined): string | null {
+  if (!m) return null;
+  const lower = m.toLowerCase();
+  if (lower === "pct1rm" || lower === "percent_1rm") return "percent_1rm";
+  if (lower === "kg" || lower === "absolute") return "absolute";
+  return lower; // rpe, rir, bodyweight, …
+}
+
 function normalize(input: ResolveAdaptationInput): NormalizedInput {
   // Pattern: explicit value wins; otherwise infer from the exercise name. We
   // track whether the pattern was inferred so the scorer can weight an explicit
@@ -787,7 +799,7 @@ function normalize(input: ResolveAdaptationInput): NormalizedInput {
     goal: input.goal ? input.goal.toLowerCase() : null,
     repRange: deriveRepRange(input.reps, input.repsMax),
     discipline,
-    loadMode: input.loadMode ? input.loadMode.toLowerCase() : null,
+    loadMode: normalizeLoadMode(input.loadMode),
     exerciseNameLower: input.exerciseName ? input.exerciseName.toLowerCase() : null,
   };
 }
