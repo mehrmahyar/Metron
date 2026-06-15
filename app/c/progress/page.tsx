@@ -5,6 +5,7 @@ import { IcCheck, IcChevR, IcFlame, IcMore, IcTarget, IcTrophy } from "@/lib/ico
 import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { loadPillarTiles } from "@/lib/analytics/tiles";
+import { athleteToneColor } from "@/lib/analytics/athlete-tone";
 import { bestE1rmByExercise } from "@/lib/analytics/metrics/e1rm";
 
 export const dynamic = "force-dynamic";
@@ -48,17 +49,10 @@ export default async function ClientProgress() {
     }))
   );
 
-  // Discipline-aware progress tiles — same engine the coach sees.
+  // Discipline-aware progress tiles — same engine the coach sees. Tone is
+  // softened for the athlete via the shared `athleteToneColor` helper (the one
+  // source of truth) so a flagged pillar reads informational, never red.
   const tiles = await loadPillarTiles(me.id);
-
-  // Client surfaces never render risk-red or alarm-amber. The engine tone is
-  // preserved for the coach; here it's mapped to a calm, non-shaming color so a
-  // "warn"/"risk" pillar reads as informational (blue) rather than a red grade.
-  const clientToneColor = (tone: string): string => {
-    if (tone === "good") return "var(--status-good)";
-    if (tone === "muted") return "var(--fg-tertiary)";
-    return "var(--status-info)";
-  };
 
   // Squat series for the headline "getting stronger" chart. Falls back to a
   // gentle synthesized series if no seeded data and not enough lifts logged.
@@ -182,7 +176,7 @@ export default async function ClientProgress() {
                 fontSize: 18,
                 fontWeight: 600,
                 letterSpacing: "-0.01em",
-                color: clientToneColor(t.tone)
+                color: athleteToneColor(t.tone)
               }}
             >
               {t.value}

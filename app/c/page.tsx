@@ -1,12 +1,14 @@
 import Link from "next/link";
-import { Avatar, IconPill } from "@/components/ui";
+import { Avatar, IconPill, SectionLabel } from "@/components/ui";
 import { IcChevR, IcClipboard, IcMenu, IcPlay } from "@/lib/icons";
 import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { MetronScore } from "@/components/signature";
 import { readinessScore } from "@/lib/analytics/metrics/wellbeing";
 import { getAssignedProgramBenefits } from "@/lib/data";
+import { loadPillarTiles } from "@/lib/analytics/tiles";
 import { PurposeBar } from "@/components/purpose-bar";
+import { PillarOverview } from "@/components/pillar-overview";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +30,11 @@ export default async function ClientHome() {
   if (!client) return <NotClient />;
 
   const programBenefits = await getAssignedProgramBenefits(client.id);
+
+  // Discipline-aware pillar headlines — the same engine the coach and the
+  // /c/progress page use. The overview block reads + softens these; tones are
+  // never shown raw to the athlete.
+  const pillarTiles = await loadPillarTiles(client.id);
 
   const latestCheckin = await db.checkin.findFirst({
     where: { clientId: client.id },
@@ -120,17 +127,37 @@ export default async function ClientHome() {
         <PurposeBar title="What this program builds" categoryIds={programBenefits} />
       )}
 
-      {/* Readiness — a calm secondary note from your last check-in, never a
+      {/* Your training — the all-pillars overview. The lobby read; tap any tile
+          or "See full progress" for the museum (/c/progress). */}
+      <SectionLabel action="See full progress →" href="/c/progress">
+        Your training
+      </SectionLabel>
+      <PillarOverview tiles={pillarTiles} />
+
+      {/* Reflect — readiness + the check-in CTA. They pair 2-up on the wide
+          column and stack full-width on mobile (auto-fit, no JS, no new CSS).
+          Readiness is a calm note from your last check-in, never a
           traffic-light and never contradicting the plan above. */}
       <div className="section-label">How you&apos;re tracking</div>
-      <div style={{ padding: "0 16px 16px" }}>
+      <div
+        style={{
+          padding: "0 16px 16px",
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+          gap: 14,
+          alignItems: "stretch"
+        }}
+      >
         <div
-          className="card"
           style={{
+            background: "var(--bg-surface)",
+            border: "1px solid var(--border-subtle)",
+            borderRadius: "var(--r-md)",
+            boxShadow: "var(--sh-xs)",
+            padding: 16,
             display: "flex",
             alignItems: "center",
-            gap: 16,
-            padding: 16
+            gap: 16
           }}
         >
           {readiness != null ? (
@@ -166,23 +193,28 @@ export default async function ClientHome() {
             </div>
           )}
         </div>
-      </div>
 
-      {checkinNeeded && (
-        <div style={{ padding: "0 16px 14px" }}>
+        {checkinNeeded && (
           <Link
             href="/c/check-in"
             style={{
-              background: "var(--bg-surface)", border: "1px solid var(--border-subtle)",
-              borderRadius: 12, padding: 14, display: "flex", alignItems: "center",
-              gap: 12, textDecoration: "none", color: "inherit"
+              background: "var(--bg-surface)",
+              border: "1px solid var(--border-subtle)",
+              borderRadius: "var(--r-md)",
+              boxShadow: "var(--sh-xs)",
+              padding: 16,
+              display: "flex",
+              alignItems: "center",
+              gap: 12,
+              textDecoration: "none",
+              color: "inherit"
             }}
           >
             <div style={{
-              width: 40, height: 40, borderRadius: 10,
+              width: 40, height: 40, borderRadius: "var(--r-xs)",
               background: "var(--accent-soft)",
               display: "flex", alignItems: "center", justifyContent: "center",
-              color: "var(--accent-primary)"
+              color: "var(--accent-primary)", flexShrink: 0
             }}>
               <IcClipboard size={20} />
             </div>
@@ -194,8 +226,8 @@ export default async function ClientHome() {
             </div>
             <IcChevR size={18} style={{ color: "var(--fg-tertiary)" }} />
           </Link>
-        </div>
-      )}
+        )}
+      </div>
 
       {latestMessage && (
         <>
