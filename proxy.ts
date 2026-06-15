@@ -1,12 +1,13 @@
-// Edge middleware gates /coach/* and /c/* behind a session cookie.
-// We don't decode the cookie here (Prisma can't run on Edge) — we just check
-// presence. Real validation happens server-side in lib/auth.getSession().
+// Edge proxy (Next 16's `proxy` convention — formerly `middleware.ts`).
+// Gates /coach/* and /c/* behind a session cookie. We don't decode the cookie
+// here (Prisma can't run on Edge) — we just check presence. Real validation
+// happens server-side in lib/auth.getSession().
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE_NAME } from "./lib/auth-edge";
 
 const PROTECTED_PREFIXES = ["/coach", "/c"];
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   // Always allow these regardless of session
