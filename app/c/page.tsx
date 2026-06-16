@@ -3,7 +3,6 @@ import { Avatar, IconPill, SectionLabel } from "@/components/ui";
 import { IcChevR, IcClipboard, IcMenu, IcPlay } from "@/lib/icons";
 import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { MetronScore } from "@/components/signature";
 import { readinessScore } from "@/lib/analytics/metrics/wellbeing";
 import { getAssignedProgramBenefits } from "@/lib/data";
 import { loadPillarTiles } from "@/lib/analytics/tiles";
@@ -67,6 +66,28 @@ export default async function ClientHome() {
         mood: latestCheckin.mood
       })
     : null;
+
+  // Calm readiness presentation — a horizontal meter, not a ring/traffic light.
+  // clientGrade vocabulary; tone is good (≥70) or info, never risk-red.
+  const readinessGrade =
+    readiness == null
+      ? null
+      : readiness >= 85
+        ? "Primed"
+        : readiness >= 70
+          ? "Steady"
+          : readiness >= 55
+            ? "Rebuilding"
+            : "Recharging";
+  const readinessColor = readiness != null && readiness >= 70 ? "var(--good)" : "var(--info)";
+  const readinessNote =
+    readiness == null
+      ? null
+      : readiness >= 70
+        ? "Recovery markers look good. Settle into today's session."
+        : readiness >= 55
+          ? `Recovery's mid-range. Ease in, and tell ${coachFirst} if today feels heavy.`
+          : `You reported lower energy — mention it to ${coachFirst} if today feels heavy.`;
 
   return (
     <div style={{ paddingTop: 16 }}>
@@ -134,67 +155,84 @@ export default async function ClientHome() {
       </SectionLabel>
       <PillarOverview tiles={pillarTiles} />
 
-      {/* Reflect — readiness + the check-in CTA. They pair 2-up on the wide
-          column and stack full-width on mobile (auto-fit, no JS, no new CSS).
-          Readiness is a calm note from your last check-in, never a
-          traffic-light and never contradicting the plan above. */}
+      {/* How you're tracking — readiness as a calm horizontal meter (not a ring
+          / traffic light), then the weekly check-in CTA. Tone is good or info,
+          never risk-red; full-width so the meter has room to read. */}
       <div className="section-label">How you&apos;re tracking</div>
-      <div
-        style={{
-          padding: "0 16px 16px",
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-          gap: 14,
-          alignItems: "stretch"
-        }}
-      >
+      <div style={{ padding: "0 16px 16px" }}>
         <div
           style={{
             background: "var(--bg-surface)",
             border: "1px solid var(--border-subtle)",
             borderRadius: "var(--r-md)",
             boxShadow: "var(--sh-xs)",
-            padding: 16,
-            display: "flex",
-            alignItems: "center",
-            gap: 16
+            padding: "15px 16px 16px"
           }}
         >
           {readiness != null ? (
             <>
-              <MetronScore
-                score={readiness}
-                size={96}
-                stroke={9}
-                label="READINESS"
-                mode="client"
-              />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 500, color: "var(--fg-primary)", lineHeight: 1.5 }}>
-                  {readiness >= 70
-                    ? "Recovery markers look good. Settle into today's session."
-                    : readiness >= 55
-                    ? `Recovery's mid-range. Ease in, and tell ${coachFirst} if today feels heavy.`
-                    : `You reported lower energy — mention it to ${coachFirst} if today feels heavy.`}
-                </div>
-                <div style={{ fontSize: 11, color: "var(--fg-tertiary)", marginTop: 6 }}>
-                  From your last check-in
-                </div>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "baseline",
+                  justifyContent: "space-between",
+                  marginBottom: 11
+                }}
+              >
+                <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", color: "var(--fg-tertiary)" }}>
+                  READINESS
+                </span>
+                <span style={{ display: "inline-flex", alignItems: "baseline", gap: 7 }}>
+                  <span className="tab-num" style={{ fontSize: 26, fontWeight: 700, lineHeight: 1, color: readinessColor }}>
+                    {readiness}
+                  </span>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: readinessColor }}>{readinessGrade}</span>
+                </span>
+              </div>
+              <div
+                style={{
+                  position: "relative",
+                  height: 8,
+                  borderRadius: 99,
+                  background: "var(--bg-inset)",
+                  overflow: "hidden"
+                }}
+              >
+                <div
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    bottom: 0,
+                    left: 0,
+                    width: `${readiness}%`,
+                    background: readinessColor,
+                    borderRadius: 99
+                  }}
+                />
+              </div>
+              <div style={{ fontSize: 13, color: "var(--fg-secondary)", lineHeight: 1.5, marginTop: 12 }}>
+                {readinessNote}
+              </div>
+              <div style={{ fontSize: 11, color: "var(--fg-tertiary)", marginTop: 4 }}>
+                From your last check-in
               </div>
             </>
           ) : (
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 13, fontWeight: 500, color: "var(--fg-primary)" }}>
-                No check-in yet
+            <>
+              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", color: "var(--fg-tertiary)", marginBottom: 8 }}>
+                READINESS
               </div>
-              <div style={{ fontSize: 11, color: "var(--fg-tertiary)", marginTop: 4 }}>
+              <div style={{ fontSize: 14, fontWeight: 600, color: "var(--fg-primary)" }}>No check-in yet</div>
+              <div style={{ fontSize: 12, color: "var(--fg-tertiary)", marginTop: 4 }}>
                 Your first check-in sets your readiness baseline.
               </div>
-            </div>
+            </>
           )}
         </div>
+      </div>
 
-        {checkinNeeded && (
+      {checkinNeeded && (
+        <div style={{ padding: "0 16px 16px" }}>
           <Link
             href="/c/check-in"
             style={{
@@ -226,8 +264,8 @@ export default async function ClientHome() {
             </div>
             <IcChevR size={18} style={{ color: "var(--fg-tertiary)" }} />
           </Link>
-        )}
-      </div>
+        </div>
+      )}
 
       {latestMessage && (
         <>
